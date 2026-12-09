@@ -271,6 +271,35 @@ GD braucht rund vier Byte je Pixel, unabhängig von der Dateigrösse.
 Wer grössere Bilder annehmen muss, setzt `FILE_IMAGE_MAX_PIXELS` hoch und `memory_limit` mit —
 rund fünf Byte je zugelassenem Pixel.
 
+### `phpmailer/phpmailer` verlangt `^7.4` statt `^6.10`
+**Seit `000-000-0115` (2026-12-09).**
+
+**Acht Advisories vom 2026-12-04 betreffen die gesamte 6er-Reihe**, und es gibt dort keine
+Korrektur — behoben ist alles erst in `7.4.0`. Das Paket-Manifest verlangt deshalb `^7.4`.
+Betroffen sind Header-Injection über `Priority`, `type` und die `DKIM_*`-Eigenschaften,
+Adress-Injection bei SMTPUTF8 mit Non-SMTP-Mailern, missgebildete Punycode/IDN-Adressen,
+Pufferreste im TLS-Tunnel nach STARTTLS, nicht maskierte Backslashes in Anhangsnamen und ReDoS in
+`html2text()`. Statt einer Ausnahme im Audit-Gate steht ein Constraint — dieselbe Linie wie bei
+`firebase/php-jwt` (Abschnitt *Authentifizierung, Teil 2*).
+
+**Die Major-Nummer ist kleiner, als sie aussieht.** `7.0.0` ist funktional identisch mit `6.11.1`;
+die Zahl steht für **einen** Bruch, und der betrifft nur Kindklassen: `lang()`, `setLanguage()` und
+`$language` sind **statisch** geworden. Verhaltensänderungen der Folgeversionen: strenge Prüfung von
+`Encoding` (`7.1.0`, seit `7.1.1` case-insensitive), `parseAddresses()` und das
+`pcre8`-Validierungsmuster sind **deprecated** und entfallen in `8.0` (`7.2.0`), und `SingleTo`
+schickt bei wiederverwendeter Instanz keine Nachrichten mehr an frühere Empfänger (`7.3.0`).
+
+**Wen die Advisories erreichen, hängt am Projekt, nicht am Framework.** Das Framework baut die
+Instanz (`Classes\Mailer`) und gibt sie über `$app['mailer']` heraus — es versendet selbst nichts,
+und es setzt keine der betroffenen Eigenschaften. **Wer `Priority`, `DKIM_*`, `type`, Anhänge oder
+Adressen aus Eingaben füllt, ist betroffen**; wer nur `MAILER_*` konfiguriert und über SMTP
+versendet, nicht.
+
+*Was zu tun ist:* `composer update`. Wer von `PHPMailer` ableitet oder `setLanguage()` am Objekt
+aufruft, stellt auf den statischen Aufruf um. Wer `phpmailer/phpmailer` selbst in
+`custom/composer.json` führt, bringt den Eintrag auf `^7.4`. Wer `parseAddresses()` benutzt, hat
+bis `8.0` Zeit, braucht dann aber einen Ersatz.
+
 ## API
 
 ### i18n-Fehler antworten mit `403` bzw. `409` statt `550`
