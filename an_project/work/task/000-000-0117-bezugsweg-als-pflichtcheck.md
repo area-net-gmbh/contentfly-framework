@@ -80,6 +80,50 @@ die Änderung, sondern den Auslieferungsstand. Als Pflicht-Check **nach** einem 
 Dagegen steht, dass ein Check, der nur nach dem Release läuft, den Fehler erst findet, wenn er
 schon ausgeliefert ist. Beides ist zu wiegen, nicht zu behaupten.
 
+## Die Pflichtliste ist geöffnet — Protokoll (2026-12-09)
+
+**Weg 1 aus dem Context ist gegangen, auf ausdrückliche Anweisung.** Dies ist der Beleg, der das
+Kriterium „mit festgehaltenem Anfang **und** Ende" einlöst. **Solange dieser Abschnitt kein Ende
+nennt, ist `master` schwächer geschützt als vorgesehen.**
+
+### Geöffnet
+
+| | |
+|---|---|
+| Zeitpunkt | **2026-12-09, 10:11:10 +01:00** (`updated_at` des Rulesets) |
+| Ruleset | `23648309` · `master-schutz` · `enforcement: active` |
+| Geändert | **genau eine** Zeile: `check: Bezugsweg von aussen` aus `required_status_checks` entfernt — **8 → 7** |
+| Unberührt | `bypass_actors` bleibt **leer** · Regeln `deletion`, `non_fast_forward`, `pull_request` unverändert · `strict_required_status_checks_policy: false` · `conditions` (`~DEFAULT_BRANCH`) |
+| Wirkung, gemessen | PR #134 ging von `BLOCKED` auf **`MERGEABLE` / `UNSTABLE`** — mergebar, der rote Bezugsweg ist jetzt nicht-erforderlich und bleibt sichtbar |
+| Grund | Die Zirkularität aus dem Context: Ohne Merge kein Tag, ohne Tag kein grüner Bezugsweg, ohne grünen Bezugsweg kein Merge. `bypass_actors` ist leer, es gab also keinen anderen Weg |
+
+**Der Stand VOR der Änderung, zum Zurückstellen** — die acht Contexts in der ursprünglichen
+Reihenfolge:
+
+```
+check: Vorlagen-Konfiguration
+check: composer audit
+check: PHPStan
+check: Bezugsweg von aussen      ← dieser ist entfernt
+test: PHP 8.3
+test: PHP 8.4
+test: PHP 8.5
+check: Lock-Format
+```
+
+Der vorherige Zustand trug `updated_at: 2026-09-29T13:36:59.037+02:00`. **Diese Liste steht hier,
+weil sie sonst nirgends dauerhaft liegt** — die JSON-Sicherung lag im Scratchpad der Sitzung und
+ist nicht verlässlich.
+
+### Zurückgestellt
+
+**Noch offen.** Einzutragen ist hier: Zeitpunkt, der Lauf, der `check: Bezugsweg von aussen` grün
+zeigt, und die Gegenprobe, dass die Pflichtliste wieder **acht** Contexts trägt.
+
+**Bedingung für das Zurückstellen:** Das Release aus `000-000-0116` ist draussen und
+`contentfly-framework-dist` trägt einen Tag, dessen Paket `^7.4` verlangt. Erst dann kann der
+Check grün werden; vorher zurückgestellt, entsteht die Blockade erneut.
+
 ## Acceptance criteria
 
 - [ ] **Die Zirkularität ist beschrieben**, wo die Gates dieses Projekts beschrieben sind
@@ -101,6 +145,13 @@ schon ausgeliefert ist. Beides ist zu wiegen, nicht zu behaupten.
       ist eine dauerhaft offene Regel.
 - [ ] **An diesem Vorfall belegt, nicht nur vorgesehen:** Der gewählte Weg ist am Release aus
       `000-000-0116` einmal gegangen, mit Lauf-Id und Zeitpunkt von Öffnen und Zurückstellen.
+      **Halb eingelöst:** Das Öffnen ist protokolliert (Abschnitt *Die Pflichtliste ist geöffnet*,
+      2026-12-09 10:11:10 +01:00); das Zurückstellen fehlt noch und ist die Bedingung, unter der
+      dieser Task überhaupt `done` werden kann.
+- [ ] **Die Pflichtliste trägt wieder acht Contexts**, nachgeprüft an der API und nicht an der
+      Erinnerung. **Dieser Punkt ist der eigentliche Abschluss des Tasks** — ein Task, der mit
+      geöffneter Schutzregel geschlossen wird, hinterlässt genau den Zustand, gegen den er
+      geschrieben ist.
 - [ ] **`000-000-0112` ist nicht verdoppelt.** Dort geht es um den Meldeweg und um die Frische
       eines Ergebnisses; hier um die Zirkularität und die Pflichtliste. Die Grenze steht in beiden
       Tasks, und der Bezugsweg-Nachtrag in `0112` verweist hierher.
