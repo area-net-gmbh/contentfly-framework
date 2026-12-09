@@ -52,12 +52,41 @@ hat den Lauf geschaffen und damit das aktive Prüfen; der Meldeweg aus einem *fe
 Zeitplan-Lauf* heraus ist offenbar nicht wirksam. Das ist hier zu schliessen, nicht dort erneut
 aufzumachen.
 
+## Nachtrag vom 2026-12-09 — es ist zum zweiten Mal eingetreten, und es gibt eine zweite Blindstelle
+
+**Punkt 2 dieses Tasks hat sich wiederholt.** Vier rote Zeitplan-Läufe in Folge (05.–08.12.,
+`47533606559`, `47664131804`, `47886486904`, `48119224404`) wegen acht `phpmailer`-Advisories vom
+04.12.; der vom 04.12. war noch grün. Aufgegriffen wurde es am 09.12. **durch eine Meldung von
+Hand**, nicht durch den Meldeweg. Beim Befund vom 26.11. war es ein unbeteiligter Pull Request,
+diesmal ein Mensch — der Befund dieses Tasks steht damit zum zweiten Mal, ohne dass sich an der
+Ursache etwas geändert hat. Behoben wird die Meldung hier, nicht dort: `000-000-0115` hat nur den
+Lock gehoben.
+
+**Neu, und hier nachzutragen, weil es die Erhebung dieses Tasks betrifft:** Nicht nur der
+*Meldeweg* hat eine Lücke, sondern auch der *Erhebungsumfang*. `check: Bezugsweg von aussen`
+läuft im Zeitplan **gar nicht** — `pipeline.yml:213` trägt
+`if: github.event_name != 'schedule'`, mit der Begründung „dort geht es nur um den Lock". Folge:
+Dass das **veröffentlichte** Paket seit dem 04.12. nicht mehr installierbar ist, hat kein einziger
+der vier Zeitplan-Läufe gezeigt. Sichtbar wurde es erst am 09.12. an PR #134, dem ersten
+Nicht-Zeitplan-Lauf seit dem 04.12. (der letzte PR davor war #133 von Dependabot, den dasselbe
+`if` überspringt, und davor #132 am 27.11.).
+
+**Fünf Tage lang hat die Überwachung gemeldet, der Lock sei verwundbar — und nicht gemeldet, dass
+das Produkt nicht mehr auslieferbar ist.** Das ist derselbe Mangel wie Punkt 2, eine Ebene tiefer:
+Ein Lauf, der die Hälfte der Checks überspringt, ist ein Gate über die halbe Aussage.
+
+**Die Zirkularität, die daraus folgt, gehört NICHT hierher**, sondern in `000-000-0117`: dass
+dieser Check erforderlich ist, am veröffentlichten Artefakt hängt und damit den Merge genau jener
+Änderung blockiert, die ihn reparieren würde. Hier bleibt die Frage, **was** ein Zeitplan-Lauf
+erhebt und **wen** sein rotes Ergebnis erreicht.
+
 ## Acceptance criteria
 - [ ] **Der Zeitplan-Lauf meldet sich.** Ein fehlgeschlagener geplanter Lauf erzeugt eine Benachrichtigung, die tatsächlich ankommt — nachgewiesen an einem absichtlich rot gemachten Lauf, nicht an der Konfiguration.
 - [ ] **Frische Ergebnisse für das Audit-Gate.** `check: composer audit` kann einen Merge nicht mehr mit veralteten Ergebnissen freigeben. Entweder läuft das Gate unmittelbar vor dem Merge erneut, oder sein Ergebnis bekommt eine Höchstdauer, oder *„Require branches to be up to date"* wird eingeschaltet — die Wahl ist zu begründen, nicht nur zu treffen.
 - [ ] Falls *„Require branches to be up to date"* eingeschaltet wird: Die Begründung in `an_project/docs/git.md` wird ersetzt, nicht ergänzt — der Satz „Die Checks laufen ohnehin gegen den Merge-Stand" ist für dieses eine Gate widerlegt und darf nicht stehenbleiben.
 - [ ] `an_project/docs/git.md` und `deployment.md` halten den Unterschied fest: sieben Checks prüfen den Baum, einer prüft den Baum **gegen eine veränderliche äussere Quelle**. Nur beim letzten verfällt ein grünes Ergebnis.
 - [ ] **Gegenprobe:** Ein PR, dessen Checks vor einem neu aufgenommenen Advisory grün gelaufen sind, lässt sich **nicht** mergen. Ohne diese Probe ist nicht gezeigt, dass die Lücke geschlossen ist.
+- [ ] **Entschieden, was ein Zeitplan-Lauf erhebt** (Nachtrag vom 09.12.): Die Begründung „dort geht es nur um den Lock" für `if: github.event_name != 'schedule'` hat fünf Tage lang verdeckt, dass das veröffentlichte Paket nicht installierbar war. Entweder läuft `check: Bezugsweg von aussen` im Zeitplan mit, oder die Begründung wird **ersetzt** und nennt ausdrücklich, was ein Zeitplan-Lauf nicht abdeckt — nicht ergänzt. Die Wahl ist zu begründen; die Abgrenzung zur Pflichtlisten-Frage liegt in `000-000-0117`.
 - [ ] Geprüft und festgehalten, ob Dependabot für die zehn Advisories einen Security-PR geöffnet hat — und wenn nein, warum nicht. Der passive Weg aus `000-000-0055` hätte hier der zweite Netz sein sollen.
 
 ## Verification
