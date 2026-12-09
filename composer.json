@@ -9,7 +9,7 @@
             "url": "lib/contentfly",
             "options": {
                 "versions": {
-                    "areanet/contentfly": "2.5.1"
+                    "areanet/contentfly": "2.6.0"
                 }
             }
         }

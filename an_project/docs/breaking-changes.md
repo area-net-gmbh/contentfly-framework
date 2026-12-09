@@ -272,7 +272,7 @@ Wer grössere Bilder annehmen muss, setzt `FILE_IMAGE_MAX_PIXELS` hoch und `memo
 rund fünf Byte je zugelassenem Pixel.
 
 ### `phpmailer/phpmailer` verlangt `^7.4` statt `^6.10`
-**Seit `000-000-0115` (2026-12-09).**
+**Seit `000-000-0115` (2026-12-09), ausgeliefert mit `v2.6.0`.**
 
 **Acht Advisories vom 2026-12-04 betreffen die gesamte 6er-Reihe**, und es gibt dort keine
 Korrektur — behoben ist alles erst in `7.4.0`. Das Paket-Manifest verlangt deshalb `^7.4`.
@@ -2463,7 +2463,7 @@ einer Fehlermeldung zu prüfen ist in beiden Fassungen keine tragfähige Grundla
 steht der Vollständigkeit halber.
 
 ### `ISO8601` trägt den Offset mit Doppelpunkt — `+02:00` statt `+0200`
-**Seit `016-001-0002` (2026-11-27).**
+**Seit `016-001-0002` (2026-11-27), ausgeliefert mit `v2.6.0`.**
 
 **Betrifft jede Antwort, die ein `datetime`-Feld mit einem gültigen Datum enthält** — also auch
 `created` und `modified` an jedem Datensatz. Ein Datums-Feld antwortet weiterhin mit denselben
