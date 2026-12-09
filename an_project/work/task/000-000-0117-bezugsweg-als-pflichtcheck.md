@@ -117,8 +117,20 @@ ist nicht verlässlich.
 
 ### Zurückgestellt
 
-**Noch offen.** Einzutragen ist hier: Zeitpunkt, der Lauf, der `check: Bezugsweg von aussen` grün
-zeigt, und die Gegenprobe, dass die Pflichtliste wieder **acht** Contexts trägt.
+**Zurückgestellt am 2026-12-09 um 11:34:52 +01:00** (`updated_at` des Rulesets `23648309`), nachdem
+die Bedingung darunter eingelöst war.
+
+| | |
+|---|---|
+| Der Lauf, der den Check grün zeigt | **`48280566302`** auf `3d2ae0b1` — **derselbe** Lauf, der ihn vorher rot zeigte, nur erneut gefahren, nachdem `v2.6.0` veröffentlicht war. Keine Zeile Code dazwischen. |
+| Gegenprobe der Liste | frisch von der API gelesen: **acht** Contexts in der oben protokollierten Reihenfolge, `bypass_actors` leer, alle vier Regeln (`deletion`, `non_fast_forward`, `pull_request`, `required_status_checks`) unverändert |
+| Vor dem Schreiben geprüft | die Ist-Liste deckte sich **programmatisch** mit dem Protokoll — genau ein Context fehlte, und zwar der dokumentierte. Hätte sie abgewichen, wäre nichts geschrieben worden: In der Zwischenzeit kann jemand anders an der Liste gedreht haben. |
+
+**Damit ist nur das Protokoll geschlossen, nicht der Task.** Die inhaltlichen Kriterien unten —
+die Zirkularität dort beschreiben, wo die Gates beschrieben sind, die Checks nach ihrer
+Abhängigkeit unterscheiden, die Pflicht-Check-Frage entscheiden und den Ausweg reproduzierbar
+aufschreiben — sind unberührt. Der Vorfall, an dem sie belegt werden sollen, ist jetzt vollständig:
+rot am 2026-12-09, Ausweg gegangen, Release draussen, grün auf demselben Commit.
 
 **Bedingung für das Zurückstellen:** Das Release aus `000-000-0116` ist draussen und
 `contentfly-framework-dist` trägt einen Tag, dessen Paket `^7.4` verlangt. Erst dann kann der
@@ -148,7 +160,7 @@ Check grün werden; vorher zurückgestellt, entsteht die Blockade erneut.
       **Halb eingelöst:** Das Öffnen ist protokolliert (Abschnitt *Die Pflichtliste ist geöffnet*,
       2026-12-09 10:11:10 +01:00); das Zurückstellen fehlt noch und ist die Bedingung, unter der
       dieser Task überhaupt `done` werden kann.
-- [ ] **Die Pflichtliste trägt wieder acht Contexts**, nachgeprüft an der API und nicht an der
+- [x] **Die Pflichtliste trägt wieder acht Contexts**, nachgeprüft an der API und nicht an der
       Erinnerung. **Dieser Punkt ist der eigentliche Abschluss des Tasks** — ein Task, der mit
       geöffneter Schutzregel geschlossen wird, hinterlässt genau den Zustand, gegen den er
       geschrieben ist.
