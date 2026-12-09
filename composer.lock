@@ -4,15 +4,15 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "3a8970b8221b1c5c45f1604763ec7b2a",
+    "content-hash": "954fbd9ef1a4ad9ad606248ed2e96e2b",
     "packages": [
         {
             "name": "areanet/contentfly",
-            "version": "2.5.1",
+            "version": "2.6.0",
             "dist": {
                 "type": "path",
                 "url": "lib/contentfly",
-                "reference": "737d9e581be4654ce3dfedabd719d594e477449c"
+                "reference": "0007ae9bb774e04b5e0de9cbb516de65b18aa86a"
             },
             "require": {
                 "doctrine/dbal": "^3.10",

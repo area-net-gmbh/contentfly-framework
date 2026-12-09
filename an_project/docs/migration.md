@@ -32,10 +32,61 @@ i18n, verschlüsselte Felder. Dort gilt der Leitfaden, wie er an der Vorlage erp
 
 ---
 
+## Von 2.5 auf 2.6 — eine geänderte Antwortform und acht Advisories
+
+**`v2.6.0` bringt zwei Dinge, die ein Projekt merkt.** Erstens eine **geänderte Antwortform**: der
+Schlüssel `ISO8601` trägt den Zeitzonen-Offset jetzt mit Doppelpunkt (`+02:00` statt `+0200`) —
+der Schlüsselname bleibt, nur der Wert sieht anders aus, und das in **jeder** Antwort mit einem
+Datums-Feld. Zweitens den Sprung auf **`phpmailer ^7.4`**, der acht Advisories vom 2026-12-04 aus
+dem Abhängigkeitsbaum nimmt; die ganze 6er-Reihe ist betroffen und dort gibt es keine Korrektur.
+
+**Dazu ein dritter Punkt, der keinen Registereintrag hat** (`016-001-0001`): Im Zweig für
+**ungültige** Datumswerte hiess der vierte Schlüssel `IMESTAMP` statt `TIMESTAMP` — ein Client, der
+`TIMESTAMP` liest, fand ihn dort nicht, bei jedem gültigen Datum aber schon. Jetzt geben beide
+Zweige dieselben vier Schlüssel zurück. Kein Registereintrag, weil die falsche Form nie zugesagt
+war: die Beispiele der API-Doku führen durchweg `TIMESTAMP`.
+
+**Wie dringend das ist, hängt am Projekt.** Das Framework baut die Mailer-Instanz und gibt sie über
+`$app['mailer']` heraus — es versendet selbst nichts und setzt keine der betroffenen
+Eigenschaften. **Wer `Priority`, `type`, `DKIM_*`, Anhangsnamen oder Adressen aus Eingaben füllt,
+ist betroffen**; wer nur `MAILER_*` konfiguriert und über SMTP versendet, nicht.
+
+Für `v2.2.x` bis `v2.5.x` gilt derselbe Weg, dazu die Schritte der Abschnitte darunter.
+
+1. **Beziehen.** Die Constraint `^2.0` nimmt `2.6.0` mit: `composer update areanet/contentfly`.
+   Das hebt `phpmailer` mit, weil der Lock den `require`-Block des Pakets mitführt.
+2. **Clients prüfen, die den `ISO8601`-Wert als Zeichenkette auswerten.** Wer ihn an
+   `new Date(...)` oder `Date.parse(...)` gibt, hat **nichts zu tun** — er liest ihn danach
+   zuverlässiger als vorher, denn die alte Form sah die JavaScript-Spezifikation nicht vor.
+   Anzupassen ist jeder Weg, der die Zeichenkette selbst zerlegt: ein Muster ohne Doppelpunkt im
+   Offset, ein strikter Vergleich gegen einen gespeicherten Wert, eine Längenannahme (24 statt 25
+   Zeichen) oder eine Spalte fester Breite.
+   ```sh
+   grep -rnE '\+[0-9]{4}"|ISO8601' <client-code>     # prüft der Client die Form selbst?
+   ```
+   Bereits gespeicherte Werte ändert das Update nicht — nur, was die API ab jetzt ausliefert.
+3. **PHPMailer: zwei Stellen, und nur diese.** Wer von `PHPMailer` **ableitet** oder
+   `setLanguage()` am Objekt aufruft, stellt auf den statischen Aufruf um — `lang()`,
+   `setLanguage()` und `$language` sind in `7.0` statisch geworden, und das ist der **einzige**
+   Bruch der Major-Nummer (`7.0.0` ist funktional identisch mit `6.11.1`). Wer
+   `phpmailer/phpmailer` **selbst** in `custom/composer.json` führt, bringt den Eintrag auf `^7.4`,
+   sonst blockiert der eigene Eintrag das Update.
+4. **Wer `parseAddresses()` benutzt, hat Zeit bis `8.0`** — die Methode und das
+   `pcre8`-Validierungsmuster sind seit `7.2.0` deprecated. Zwei weitere Verhaltensänderungen der
+   Folgeversionen, falls sie das Projekt treffen: `Encoding` wird seit `7.1.0` streng geprüft (seit
+   `7.1.1` ohne Rücksicht auf Gross-/Kleinschreibung), und `SingleTo` schickt bei
+   wiederverwendeter Instanz keine Nachrichten mehr an frühere Empfänger (`7.3.0`).
+
+Die Einzelheiten stehen im Register mit „ausgeliefert mit `v2.6.0`" — zwei Einträge, einer unter
+*API* und einer unter *Konfiguration*.
+
+---
+
 ## Von 2.4 auf 2.5 — die 22 Befunde des Security-Scans
 
 **`v2.5.0` ist das grösste Sicherheits-Release dieser Reihe.** Es liefert alle **22 Ursachen** aus
-dem Claude-Security-Scan vom 2026-09-25 aus — 37 Findings, davon 4 HIGH. **Das Update ist
+dem Claude-Security-Scan vom 2026-09-25 aus — 37 Findings, davon 4 HIGH. (Wer von 2.4 kommt,
+liest zuerst *Von 2.5 auf 2.6* oben — dieses Update allein reicht nicht mehr.) **Das Update ist
 dringend:** Die Lücken sind im öffentlichen Repository beschrieben, die Fixes kommen bei einem
 Projekt erst mit diesem Tag an.
 
@@ -122,7 +173,7 @@ Für `v2.2.x` gilt derselbe Weg, dazu die Schritte aus *Von 2.2 auf 2.3* darunte
    SELECT COUNT(*) FROM pim_navItem;
    ```
    Kein Treffer und keine Zeilen: Die Schritte 3 und 4 betreffen das Projekt nicht.
-2. **Beziehen.** Die Constraint `^2.0` nimmt `2.5.1` mit: `composer update areanet/contentfly`.
+2. **Beziehen.** Die Constraint `^2.0` nimmt `2.6.0` mit: `composer update areanet/contentfly`.
 3. **Navigation — das Schema-Update erst lesen.** `orm:schema-tool:update --dump-sql` plant
    `DROP TABLE pim_nav` und `DROP TABLE pim_navItem`. Wer die Zeilen braucht, übernimmt **vorher**
    beide Entities nach `custom/Entity/` (Register unter *API*); dann meldet `--dump-sql` für sie
@@ -147,7 +198,7 @@ beschrieben.
 Für `v2.2.0` und `v2.2.1` gilt derselbe Weg; der Patch aus `v2.2.1` steckt in `v2.3.0` und braucht
 keinen eigenen Schritt.
 
-1. **Beziehen.** Die Constraint `^2.0` nimmt heute `2.5.1` mit: `composer update areanet/contentfly`
+1. **Beziehen.** Die Constraint `^2.0` nimmt heute `2.6.0` mit: `composer update areanet/contentfly`
    — dann gelten zusätzlich die Schritte aus *Von 2.4 auf 2.5* und *Von 2.3 auf 2.4* oben.
 2. **Rechte prüfen — hier kann still etwas wegfallen.**
    - Benutzer, Gruppen und Rechte verwalten nur noch Admins. Ein Nicht-Admin, der das bisher tat,
@@ -183,7 +234,7 @@ vorzeitig hinaus, und eine API-Antwort verliess den Server als `200 text/html` o
 
 **Wer keine Host-Blöcke benutzt, ist nicht betroffen** — dort galt immer schon der Default-Block.
 
-1. **Beziehen.** Die Constraint `^2.0` nimmt heute `2.5.1` mit: `composer update areanet/contentfly`
+1. **Beziehen.** Die Constraint `^2.0` nimmt heute `2.6.0` mit: `composer update areanet/contentfly`
    — dann gelten zusätzlich die Schritte aus *Von 2.4 auf 2.5*, *Von 2.3 auf 2.4* und
      *Von 2.2 auf 2.3* oben.
    Das aktualisiert von sich aus **nur dieses Paket**; für die Abhängigkeiten braucht es
@@ -218,7 +269,7 @@ Wer von 1.x kommt, folgt den neun Phasen unten; die Änderungen von 2.2 stecken 
 Wer auf `v2.0.0` steht, geht zuerst die Schritte *Von 2.0 auf 2.1* unten durch. Wer auf `v2.1.0`
 steht, braucht nur diese:
 
-1. **Beziehen.** Die Constraint `^2.0` nimmt heute `2.5.1` mit: `composer update areanet/contentfly`
+1. **Beziehen.** Die Constraint `^2.0` nimmt heute `2.6.0` mit: `composer update areanet/contentfly`
    — also gleich die Releases aus den Abschnitten darüber; die Schritte aus *Von 2.3 auf 2.4* und
    *Von 2.2 auf 2.3* gelten zusätzlich.
 2. **Konfiguration prüfen.** Der ImageMagick-Prozessor und `IMAGEMAGICK_EXECUTABLE` sind entfernt;
