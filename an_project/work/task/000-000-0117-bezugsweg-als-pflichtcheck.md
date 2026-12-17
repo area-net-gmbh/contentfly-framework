@@ -1,7 +1,7 @@
 ---
 id: 000-000-0117
 title: Ein Pflicht-Check am veröffentlichten Paket macht seine eigene Reparatur unmergebar — der Weg aus dem Kreis ist aufzuschreiben
-status: review
+status: done
 depends_on: []
 ---
 
