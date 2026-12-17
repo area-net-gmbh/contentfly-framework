@@ -60,7 +60,20 @@ strukturell ausgeschlossen statt nur unwahrscheinlich gemacht.
   die Queue genau die Änderung, die ihn repariert — das ist die Zirkularität aus
   `000-000-0117`, und sie wird durch diese Entscheidung **schärfer**, nicht milder. Ihre
   Auflösung gehört dorthin.
-- **Offen bis zur Freigabe:** Die Merge Queue ist eine Änderung am Ruleset `master-schutz` und
-  an den Repository-Einstellungen. Sie ist hier entschieden, aber noch **nicht geschaltet** —
-  der Eingriff in eine Schutzregel wird nach dem Protokoll aus `000-000-0117` vorgenommen, mit
-  festgehaltenem Vorher-Zustand.
+- **Geschaltet am 2026-12-17, 09:02 MEZ.** Die Regel `merge_queue` steht im Ruleset
+  `master-schutz` (Id `23648309`) und ist über `GET /repos/.../rules/branches/master` als
+  wirksam nachgewiesen. Parameter: `merge_method: MERGE` (passend zur Merge-Methode aus
+  `000-000-0051`, Squash und Rebase bleiben abgeschaltet), `grouping_strategy: ALLGREEN`,
+  `check_response_timeout_minutes: 60`, `min_entries_to_merge: 1`, `max_entries_to_build: 5`.
+  Nach dem Protokoll aus `000-000-0117` mit festgehaltenem Vorher-Zustand: Es ist **genau eine
+  Regel dazugekommen**, keine weggefallen; die acht Pflicht-Checks, `enforcement: active`, die
+  leere *Bypass list*, die Bedingung `~DEFAULT_BRANCH` und
+  `strict_required_status_checks_policy: false` sind unverändert — geprüft an der Antwort der
+  API, nicht an der Oberfläche.
+- **Die Reihenfolge war nicht beliebig.** Der `merge_group`-Auslöser musste **vor** der Regel
+  auf `master` liegen, sonst wäre jeder Pull Request in einer Warteschlange gelandet, deren
+  erforderliche Checks nie berichten — auch der, der den Auslöser nachliefert. Vor dem Schalten
+  wurde deshalb am Stand von `master` geprüft, dass `merge_group` im `on:`-Block steht und dass
+  **alle acht** Pflicht-Checks darauf laufen: Ihre `if`-Bedingungen schliessen nur `schedule`
+  und Dependabot aus, nicht `merge_group`. Ein erforderlicher Check, der auf dem
+  Merge-Kandidaten nie berichtet, hält die Queue für immer an.

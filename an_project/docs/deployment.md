@@ -128,8 +128,16 @@ ist das Gerüst; die Schritte stehen unverändert in `tools/ci/*.sh`.
 jeden Branch, wie die GitLab-Fassung es tat: Das prüfte auch Zwischenstände, die noch gar nicht
 grün sein sollten. `workflow_dispatch` erlaubt zusätzlich den Start von Hand.
 
-**Und seit `000-000-0055` täglich um 06:00 UTC** — dann aber **nur** `check-audit`; siehe *Die
-Gates*, Abschnitt *Das Sicherheits-Gate läuft auch ohne Commit*.
+**Und seit `000-000-0112` (2026-12-17) auf `merge_group`** — dem Merge-Kandidaten der Merge
+Queue. Das ist der Auslöser, der die drei Checks gegen eine äussere Quelle im Moment des Mergens
+noch einmal fährt; Begründung und Vorher/Nachher-Stand des Rulesets in ADR 0001, die Regel im
+Alltag in `git.md`. **Die Reihenfolge beim Einschalten war nicht beliebig:** Der Auslöser musste
+auf `master` liegen, *bevor* die Regel `merge_queue` gesetzt wurde — andersherum landet jeder
+Pull Request in einer Warteschlange, deren erforderliche Checks nie berichten, auch der, der den
+Auslöser nachliefern würde.
+
+**Und seit `000-000-0055` täglich um 06:00 UTC** — seit `000-000-0112` mit **drei** Checks statt
+nur `check-audit`; siehe *Die Gates*, Abschnitt *Das Sicherheits-Gate läuft auch ohne Commit*.
 
 | Job | Stage | Was er tut |
 |---|---|---|
