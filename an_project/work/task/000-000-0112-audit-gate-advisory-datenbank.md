@@ -82,7 +82,7 @@ erhebt und **wen** sein rotes Ergebnis erreicht.
 
 ## Acceptance criteria
 - [x] **Der Zeitplan-Lauf meldet sich.** Ein fehlgeschlagener geplanter Lauf erzeugt eine Benachrichtigung, die tatsächlich ankommt — nachgewiesen an einem absichtlich rot gemachten Lauf, nicht an der Konfiguration.
-- [ ] **Frische Ergebnisse für das Audit-Gate.** `check: composer audit` kann einen Merge nicht mehr mit veralteten Ergebnissen freigeben. Entweder läuft das Gate unmittelbar vor dem Merge erneut, oder sein Ergebnis bekommt eine Höchstdauer, oder *„Require branches to be up to date"* wird eingeschaltet — die Wahl ist zu begründen, nicht nur zu treffen.
+- [x] **Frische Ergebnisse für das Audit-Gate.** `check: composer audit` kann einen Merge nicht mehr mit veralteten Ergebnissen freigeben. Entweder läuft das Gate unmittelbar vor dem Merge erneut, oder sein Ergebnis bekommt eine Höchstdauer, oder *„Require branches to be up to date"* wird eingeschaltet — die Wahl ist zu begründen, nicht nur zu treffen.
 - [x] Falls *„Require branches to be up to date"* eingeschaltet wird: Die Begründung in `an_project/docs/git.md` wird ersetzt, nicht ergänzt — der Satz „Die Checks laufen ohnehin gegen den Merge-Stand" ist für dieses eine Gate widerlegt und darf nicht stehenbleiben.
 - [x] `an_project/docs/git.md` und `deployment.md` halten den Unterschied fest: sieben Checks prüfen den Baum, einer prüft den Baum **gegen eine veränderliche äussere Quelle**. Nur beim letzten verfällt ein grünes Ergebnis.
 - [ ] **Gegenprobe:** Ein PR, dessen Checks vor einem neu aufgenommenen Advisory grün gelaufen sind, lässt sich **nicht** mergen. Ohne diese Probe ist nicht gezeigt, dass die Lücke geschlossen ist.
@@ -222,3 +222,65 @@ in einer Warteschlange, deren erforderliche Checks nie berichten, auch der, der 
 nachliefern würde.
 
 **Es bleiben zwei Kriterien offen (2 und 5), beide hinter dem Merge dieses Pull Requests.**
+
+## Nachtrag (2026-12-17, 09:02) — die Queue ist scharf, Kriterium 2 ist eingelöst
+
+**Abgehakt: 6 · offen: 1.** PR #142 ist als `1ce8317d` gemergt, damit liegt der
+`merge_group`-Auslöser auf `master` — die Vorbedingung, ohne die das Schalten der Queue das
+Repository blockiert hätte. Erst danach ist die Regel gesetzt worden.
+
+**Vor dem Schalten geprüft, nicht angenommen** — drei Dinge am Stand von `master`:
+
+| Prüfung | Ergebnis |
+|---|---|
+| `merge_group` im `on:`-Block | `['push', 'pull_request', 'merge_group', 'workflow_dispatch', 'schedule']` |
+| Berichten alle acht Pflicht-Checks auf `merge_group`? | **ja** — die `if`-Bedingungen schliessen nur `schedule` und Dependabot aus |
+| `concurrency`-Gruppe, die einen Kandidaten-Lauf abbrechen könnte | **keine**, und `merge_group` trägt keine Pfadfilter |
+
+Die zweite Zeile ist die wichtige. Ein erforderlicher Check, der auf dem Merge-Kandidaten nie
+berichtet, hält die Queue nicht kurz auf, sondern für immer — und das wäre nicht an der Regel
+aufgefallen, sondern am ersten Merge danach.
+
+**Geschaltet** am Ruleset `master-schutz` (Id `23648309`), nach dem Protokoll aus `000-000-0117`
+mit festgehaltenem Vorher-Zustand:
+
+| | Vorher | Nachher |
+|---|---|---|
+| Regeln | `deletion`, `non_fast_forward`, `pull_request`, `required_status_checks` | dieselben **plus `merge_queue`** |
+| Pflicht-Checks | 8 | 8 — Liste identisch |
+| `enforcement` | `active` | `active` |
+| *Bypass list* | leer | leer |
+| Bedingung | `~DEFAULT_BRANCH` | `~DEFAULT_BRANCH` |
+| `strict_required_status_checks_policy` | `false` | `false` |
+
+Genau eine Regel dazugekommen, keine weggefallen — geprüft am Vorher/Nachher-Vergleich der
+API-Antwort, nicht an der Oberfläche. Parameter: `merge_method: MERGE` (passend zur
+Merge-Methode aus `000-000-0051`), `grouping_strategy: ALLGREEN`,
+`check_response_timeout_minutes: 60`, `min_entries_to_merge: 1`, `max_entries_to_build: 5`.
+
+**Wirksamkeit nachgewiesen, nicht nur gesetzt:** `GET /repos/.../rules/branches/master` führt
+`merge_queue` unter den wirksamen Regeln von `master` — der Unterschied zu „steht im Ruleset" ist
+derselbe, den die Korrektur vom 2026-09-18 in `git.md` teuer gelernt hat (Regel vorhanden, im
+privaten Repository aber nicht durchgesetzt).
+
+### Kriterium 5 — was belegt ist und was dieser Pull Request selbst belegen wird
+
+**Die wörtliche Fassung ist nicht herstellbar.** Sie verlangt einen PR, dessen Checks *vor einem
+neu aufgenommenen Advisory* grün liefen — ein Advisory lässt sich nicht bestellen. Das wird hier
+ausgewiesen und nicht als das andere ausgegeben.
+
+**Strukturell belegt:** Die Regel ist wirksam, und ein Merge ohne Lauf auf dem Kandidaten ist
+damit nicht mehr möglich — `pull_request` plus `merge_queue` plus acht Pflicht-Checks lassen
+keinen anderen Weg auf `master`.
+
+**Am Verhalten belegt wird es durch diesen Pull Request selbst.** Er ist der erste nach dem
+Schalten und muss durch die Queue; sein `merge_group`-Lauf ist die Messung. Was dort zu sehen
+sein muss: ein Lauf auf einem Kandidaten-Ref `gh-readonly-queue/master/...`, darin die acht
+erforderlichen Checks, und `melden: Zeitplan-Lauf` **übersprungen** (seine Bedingung nennt nur
+`schedule` und `workflow_dispatch`). Das Ergebnis wird nach dem Merge nachgetragen; erst dann
+ist Kriterium 5 abgehakt und der Task `done`.
+
+**Warum ein zweiter Branch für denselben Task.** Die Regel ist ein Branch und ein Commit je Task.
+Hier ging es nicht in einem: Das Schalten der Queue setzt voraus, dass der Auslöser schon auf
+`master` liegt, und der kam erst mit dem Merge von PR #142 dorthin. Die Abhängigkeit steckt in
+der Sache, nicht in der Arbeitsweise.

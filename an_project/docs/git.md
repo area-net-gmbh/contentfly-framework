@@ -38,6 +38,7 @@ pull request"* und *„6 of 6 required status checks are expected"*.
 | Force-Push und Löschen | **verboten** |
 | Merge-Methode | **nur Merge** — Squash und Rebase sind abgeschaltet. Ein Merge-Commit hält einen Task als eine revertierbare Einheit zusammen, und eine Story behält ihre Commits je Task. |
 | „Require branches to be up to date" | **aus** — sonst müsste jeder Branch vor dem Merge neu auf `master` gesetzt werden, auch wenn sich nichts überschneidet. Für die fünf Checks, die reine Funktionen des Baums sind, trägt das; für die drei gegen eine äussere Quelle trägt es **nicht**, und dieser Schalter wäre dort auch nicht die Abhilfe — siehe *Frische Ergebnisse* unten. |
+| Merge Queue | **an** — seit 2026-12-17, `000-000-0112` / ADR 0001. Gemergt wird nicht der Branch, sondern ein Kandidat aus Branch **und** aktuellem `master`, und die acht Checks laufen darauf noch einmal. Ein grünes Häkchen von gestern reicht damit nicht mehr. |
 | Wo eingestellt | *Settings → Rulesets* — **nicht** unter *Branches*; zwei Regelwerke nebeneinander widersprechen sich irgendwann |
 
 **Warum alle sechs und nicht nur die drei schnellen:** Die beiden teuersten Jobs sind genau die,
@@ -70,11 +71,20 @@ keinen neuen Lauf erzwungen und das Häkchen vom 02.11. hätte unverändert gez�
 Veraltung gegenüber `master`, nicht Veraltung gegenüber der Aussenwelt** — und das war hier der
 Defekt. Deshalb bleibt er aus, aber mit dieser Begründung statt der alten.
 
-**Was stattdessen trägt:** das Gate muss **unmittelbar vor dem Merge erneut laufen**. Die
-Entscheidung dazu und die verworfenen Alternativen stehen in
+**Was stattdessen trägt, und seit dem 2026-12-17 geschaltet ist:** das Gate läuft
+**unmittelbar vor dem Merge erneut**. Die Merge Queue baut aus dem Branch und dem aktuellen
+`master` einen Kandidaten und fährt die acht erforderlichen Checks darauf noch einmal — damit
+liest `composer audit` die Advisory-Datenbank im Moment des Mergens. Veraltung ist strukturell
+ausgeschlossen statt unwahrscheinlich gemacht. Die Entscheidung, die verworfenen Alternativen
+und der Vorher/Nachher-Stand des Rulesets stehen in
 `an_project/docs/adr/0001-frische-ergebnisse-fuer-aeussere-gates.md`.
 
-**Und bis dahin die Regel, die kein Schalter ersetzt:** Solange ein Vorfall-Issue mit der
+**Was das im Alltag heisst:** Ein Merge läuft nicht mehr sofort durch. Der Pull Request wird in
+die Queue gestellt, der Kandidat wird gebaut, und erst mit seinen grünen Checks wird gemergt —
+beim längsten Job gemessen rund vier Minuten (`test: PHP 8.4`, 4m04s in PR #142). Wer vorher
+„Merge" gedrückt und das Ergebnis gesehen hat, drückt jetzt „Merge when ready".
+
+**Und daneben die Regel, die kein Schalter ersetzt** — die Queue schützt den Merge, nicht die Tage dazwischen: Solange ein Vorfall-Issue mit der
 Markierung `zeitplan-rot` offen ist, wird nicht gemergt. Der Meldeweg dafür ist der Job
 `melden` in `pipeline.yml` (`tools/ci/zeitplan-melden.sh`) — ebenfalls `000-000-0112`, weil
 sechs rote Läufe im November und vier im Dezember beide Male nur durch Zufall oder von Hand
