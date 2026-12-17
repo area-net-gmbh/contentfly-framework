@@ -1,7 +1,7 @@
 ---
 id: 000-000-0107
 title: check Bezugsweg — Host-Key von github.com im Job hinterlegen statt darauf zu hoffen
-status: review
+status: done
 depends_on: []
 ---
 
