@@ -487,6 +487,31 @@ Zeit den Lock, und **kein einziger, dass das Produkt nicht mehr auslieferbar ist
 es erst PR #134. Die Abgrenzung, welche Checks überhaupt verfallen können, steht in
 `an_project/docs/git.md`, Abschnitt *Frische Ergebnisse*.
 
+### Ein Gate am eigenen Artefakt kann seine eigene Reparatur blockieren
+
+**Festgehalten mit `000-000-0117`.** `check: Bezugsweg von aussen` ist das einzige Gate, dessen
+Ergebnis zur Hälfte **ausserhalb** dieses Baums entsteht, und zwar in einem Artefakt, das dieses
+Projekt selbst herausgegeben hat: Es installiert `areanet/contentfly` aus
+`contentfly-framework-dist` in ein frisches Projekt und fährt es an. Daraus folgt eine Lage, die
+kein anderes Gate hat.
+
+**Am 2026-12-09 war dieses Repository für keinen Pull Request merge-fähig.** Nicht wegen einer
+Änderung, sondern weil das veröffentlichte `v2.5.1` nicht mehr auflösbar war (`phpmailer ^6.10`,
+Advisories seit dem 04.12.). Grün wird der Check erst mit einem neuen Tag auf dist — der Tag
+braucht den Fix auf `master`, der Merge braucht alle acht Pflicht-Checks. Der Kreis ist
+geschlossen, und Arbeit an einem Branch öffnet ihn nicht.
+
+**Der Check bleibt trotzdem erforderlich** (ADR 0002). Er ist eine **Kreuzprobe**: Das Paket kommt
+von aussen, das Projekt drumherum aber aus dem Checkout (`bin`, `custom`, `data`, `index.php`,
+`plugins`, `.htaccess` — die Liste steht in `tools/ci/bezugsweg-pruefen.sh`). Eine Änderung an
+diesen Pfaden kann ihn rot machen, und **kein anderer Check sieht das**: Die Suite läuft gegen das
+`path`-Repository im Baum. Ihn zu verschieben hiesse, diese Deckung aufzugeben.
+
+**Der Ausweg steht in `an_project/docs/git.md`**, Abschnitt *Der Notausgang — und er hat ein Ende*:
+welche eine Zeile im Ruleset geändert wird, warum nicht über `bypass_actors`, wie das Zurückstellen
+belegt wird — und dass eine Regeländerung ohne festgehaltenes Ende eine dauerhaft offene Regel ist.
+Hier steht nur, **warum** es diese Lage gibt; die Schritte stehen einmal, und zwar dort.
+
 ### Ein roter Zeitplan-Lauf meldet sich
 
 **Seit `000-000-0112`**, Job `melden` in `pipeline.yml`, Logik in

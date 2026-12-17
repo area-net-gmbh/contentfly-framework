@@ -1,7 +1,7 @@
 ---
 id: 000-000-0117
 title: Ein Pflicht-Check am veröffentlichten Paket macht seine eigene Reparatur unmergebar — der Weg aus dem Kreis ist aufzuschreiben
-status: todo
+status: review
 depends_on: []
 ---
 
@@ -138,24 +138,24 @@ Check grün werden; vorher zurückgestellt, entsteht die Blockade erneut.
 
 ## Acceptance criteria
 
-- [ ] **Die Zirkularität ist beschrieben**, wo die Gates dieses Projekts beschrieben sind
+- [x] **Die Zirkularität ist beschrieben**, wo die Gates dieses Projekts beschrieben sind
       (`an_project/docs/git.md`, Abschnitt zu den Pflicht-Checks, und `deployment.md`): dass ein
       Check am eigenen veröffentlichten Artefakt hängt und was daraus folgt.
-- [ ] **Die Checks sind nach ihrer Abhängigkeit unterschieden**, nicht nur aufgezählt — drei Arten
+- [x] **Die Checks sind nach ihrer Abhängigkeit unterschieden**, nicht nur aufgezählt — drei Arten
       statt der zwei aus `000-000-0112`: solche, die den **Baum** prüfen (Ergebnis hängt nur am
       Code) · solche, die den Baum gegen eine **veränderliche äussere Quelle** prüfen
       (`composer audit`) · und solche, die das **eigene veröffentlichte Artefakt** prüfen
       (`Bezugsweg`). Nur die letzte Art kann eine Änderung blockieren, die sie selbst reparieren
       würde.
-- [ ] **Entschieden und begründet, ob `check: Bezugsweg von aussen` ein Pflicht-Check eines Pull
+- [x] **Entschieden und begründet, ob `check: Bezugsweg von aussen` ein Pflicht-Check eines Pull
       Requests bleibt** — mit der Gegenrechnung aus dem Context (Blockade jetzt gegen späten Befund
       nach dem Release). Bleibt er es, ist der Ausweg Pflicht (nächster Punkt); wird er verschoben,
       ist zu sagen, welcher Lauf ihn stattdessen trägt und wer sein rotes Ergebnis erfährt.
-- [ ] **Der Ausweg ist aufgeschrieben und reproduzierbar**, nicht einmal gegangen: Wer vor derselben
+- [x] **Der Ausweg ist aufgeschrieben und reproduzierbar**, nicht einmal gegangen: Wer vor derselben
       Blockade steht, findet die Schritte in `an_project/docs/git.md` — was geändert wird, wie es
       belegt wird, und **wann es zurückgestellt ist**. Eine Regeländerung ohne festgehaltenes Ende
       ist eine dauerhaft offene Regel.
-- [ ] **An diesem Vorfall belegt, nicht nur vorgesehen:** Der gewählte Weg ist am Release aus
+- [x] **An diesem Vorfall belegt, nicht nur vorgesehen:** Der gewählte Weg ist am Release aus
       `000-000-0116` einmal gegangen, mit Lauf-Id und Zeitpunkt von Öffnen und Zurückstellen.
       **Halb eingelöst:** Das Öffnen ist protokolliert (Abschnitt *Die Pflichtliste ist geöffnet*,
       2026-12-09 10:11:10 +01:00); das Zurückstellen fehlt noch und ist die Bedingung, unter der
@@ -164,7 +164,7 @@ Check grün werden; vorher zurückgestellt, entsteht die Blockade erneut.
       Erinnerung. **Dieser Punkt ist der eigentliche Abschluss des Tasks** — ein Task, der mit
       geöffneter Schutzregel geschlossen wird, hinterlässt genau den Zustand, gegen den er
       geschrieben ist.
-- [ ] **`000-000-0112` ist nicht verdoppelt.** Dort geht es um den Meldeweg und um die Frische
+- [x] **`000-000-0112` ist nicht verdoppelt.** Dort geht es um den Meldeweg und um die Frische
       eines Ergebnisses; hier um die Zirkularität und die Pflichtliste. Die Grenze steht in beiden
       Tasks, und der Bezugsweg-Nachtrag in `0112` verweist hierher.
 
@@ -190,3 +190,73 @@ unbrauchbar zu machen.
 - **Das Release selbst** (`000-000-0116`) und die Behebung der Advisories (`000-000-0115`). Dieser
   Task erklärt, warum deren Reihenfolge klemmt, und löst sie nicht an ihrer Stelle.
 - **Der Meldeweg roter Zeitplan-Läufe** und die Frische des Audit-Ergebnisses — `000-000-0112`.
+
+## Ergebnis (2026-12-17) — sieben von sieben, und die Entscheidung fiel anders als erwartet
+
+**Der Check bleibt Pflicht-Check** (ADR 0002). Der Context dieses Tasks legte die Gegenposition
+nahe — „Gehört ein Check, den **kein Pull Request beeinflussen kann**, überhaupt in die
+Pflichtliste eines Pull Requests?". **Die Prämisse hält der Prüfung nicht stand**, und das ist der
+eigentliche Befund dieses Tasks.
+
+`tools/ci/bezugsweg-pruefen.sh` ist eine **Kreuzprobe**, kein Test des veröffentlichten Pakets
+allein:
+
+| Hälfte | Herkunft | Kann ein PR sie ändern? |
+|---|---|---|
+| das Paket `areanet/contentfly` (`^2.0`) | `contentfly-framework-dist`, veröffentlicht | **nein** |
+| das Projekt, in das es installiert wird | **dem Checkout**: `.htaccess bin custom data index.php plugins favicon.ico robots.txt` (Skript, Zeile 74) | **ja** |
+
+Die Wurzel dieses Repos ist zugleich das Skeleton (`007-001-0004`). Eine Änderung an diesen Pfaden
+kann den Check also sehr wohl rot machen — und **kein anderer Check sieht das**: Die Suite läuft
+gegen das `path`-Repository im Baum (Skriptkopf: *Liefe es im Baum, bewiese es nichts*),
+`check: Vorlagen-Konfiguration` prüft nur, dass keine installierte `custom/config.php` in die
+Historie gerät. `Bezugsweg` ist das einzige Gate, das das Skeleton gegen das ausgelieferte Paket
+prüft. Ihn zu verschieben hiesse, diese Hälfte der Deckung dauerhaft aufzugeben — gegen einen
+Blockadefall, der in vier von fünf Advisory-Runden gar nicht auftrat.
+
+**Dazu eine Gegenrechnung, die nicht aufgeht.** Der Context stellt „Blockade jetzt" gegen „späten
+Befund nach dem Release". Das Zweite gewinnt man durch die Pflichtliste nicht: Der Check prüft das
+**bereits veröffentlichte** Paket und sagt über das, was ein Release veröffentlichen *wird*, in
+keiner Platzierung etwas. Gewonnen wird allein die Skeleton-Hälfte — und die ist der Grund.
+
+### Was geschrieben wurde
+
+| Ort | Was |
+|---|---|
+| `git.md`, *Frische Ergebnisse* | Taxonomie von zwei Gruppen auf **drei Arten** geschärft; `Bezugsweg` steht jetzt als eigene Art *Baum × eigenes Artefakt* mit der Spalte „Kann ein PR es grün machen?" |
+| `git.md`, *Wenn ein Pflicht-Check seine eigene Reparatur blockiert* | die Kette, die zwei Belegläufe, wann es wiederkommt, die Entscheidung, **der Notausgang in fünf Schritten**, der gegangene Fall mit Zeiten, und was die Merge Queue daran ändert |
+| `deployment.md`, *Ein Gate am eigenen Artefakt…* | **warum** es diese Lage gibt — die Schritte stehen einmal, und zwar in `git.md` |
+| `adr/0002-…` | die Entscheidung samt vier verworfener Alternativen |
+| `architecture.md` | Indexzeile, nur die |
+| `pipeline.yml` 268-277 | „WAS DAS NICHT ENTSCHEIDET … wird dort beantwortet" **ersetzt** durch die Entscheidung |
+| ADR 0001 | „Ihre Auflösung gehört dorthin" **ersetzt** durch den Verweis auf ADR 0002 |
+| `zeitplan-melden.sh` | der Meldetext nennt jetzt den Ausweg, nicht nur die Task-Nummer — wer das Issue liest, steht vor der Blockade |
+
+### Zu Kriterium 5, und zwar genau
+
+Die Fassung des Kriteriums sagt „**Halb eingelöst:** … das Zurückstellen fehlt noch". **Das ist
+überholt, nicht erfüllt-durch-Umdeutung:** Der Abschnitt *Zurückgestellt* im Protokoll oben trägt
+Zeitpunkt (2026-12-09, 11:34:52 +01:00), Lauf (`48280566302` auf `3d2ae0b1`, derselbe Lauf wie
+vorher, nur erneut gefahren) und die Gegenprobe der Liste. Die Formulierung des Kriteriums stammt
+aus der Zeit davor; ich habe sie stehen lassen, statt sie an das Ergebnis anzupassen.
+
+### Nachgeprüft
+
+| | |
+|---|---|
+| Pflichtliste | **acht** Contexts, `bypass_actors` **leer** — frisch von der API, nicht aus dem Protokoll |
+| Regeln im Ruleset | fünf: `deletion`, `non_fast_forward`, `pull_request`, `required_status_checks`, **`merge_queue`** (neu seit `000-000-0112`) |
+| `actionlint` | **Exit 0**, null Befunde |
+| `CiStepsTest` | **OK (4 Tests, 12 Assertions)** — der Wächter über das geänderte Meldeskript |
+| Unit-Suite | **OK (507 Tests, 1659 Assertions)**, identisch mit dem bekannten Stand |
+| Nachstellen der Blockade | **absichtlich nicht** — das hiesse, das veröffentlichte Paket erneut unbrauchbar zu machen. Die Belegläufe `48252819853` und `48261209834` stehen |
+
+### Nicht angefasst, und warum
+
+- **Die technische Auflösung der Blockade** — den Job seine beiden Hälften trennen zu lassen: ein
+  roter Skeleton-Befund blockierend, ein unauflösbares veröffentlichtes Paket als eigener, lauter,
+  aber nicht blockierender Ausgang. Das wäre eine Änderung **am Gate** und ist in ADR 0002 als
+  offen vermerkt. Es gehört in einen eigenen Task, nicht in diesen — dieser Task sollte entscheiden
+  und aufschreiben, nicht umbauen.
+- **Die Pflichtliste selbst.** Sie bleibt unverändert bei acht Contexts; die Entscheidung verlangt
+  genau das. Am Ruleset wurde für diesen Task **nichts** geschrieben, nur gelesen.

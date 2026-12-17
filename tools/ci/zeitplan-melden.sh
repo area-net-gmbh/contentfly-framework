@@ -180,7 +180,9 @@ keinem Branch: Ein grünes Häkchen an einem Pull Request kann älter sein als d
   zurückgestuft.
 - \`check: Bezugsweg von aussen\` rot → das **veröffentlichte** Paket ist nicht mehr
   beziehbar. Das repariert kein Lock-Bump, sondern erst ein Release — und es kann die
-  Zirkularität aus \`000-000-0117\` auslösen.
+  Zirkularität aus \`000-000-0117\` auslösen: ohne Merge kein Tag, ohne Tag kein grüner
+  Bezugsweg, ohne grünen Bezugsweg kein Merge. Der Ausweg steht in
+  \`an_project/docs/git.md\`, Abschnitt *Der Notausgang — und er hat ein Ende*.
 
 Dieses Issue schliesst sich selbst, sobald ein Zeitplan-Lauf wieder grün ist."
 
