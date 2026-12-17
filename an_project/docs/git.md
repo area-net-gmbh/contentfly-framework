@@ -37,7 +37,7 @@ pull request"* und *„6 of 6 required status checks are expected"*.
 | Gilt für Administratoren | **ja** — die *Bypass list* des Rulesets ist leer |
 | Force-Push und Löschen | **verboten** |
 | Merge-Methode | **nur Merge** — Squash und Rebase sind abgeschaltet. Ein Merge-Commit hält einen Task als eine revertierbare Einheit zusammen, und eine Story behält ihre Commits je Task. |
-| „Require branches to be up to date" | **aus** — sonst müsste jeder Branch vor dem Merge neu auf `master` gesetzt werden, auch wenn sich nichts überschneidet. Für die fünf Checks, die reine Funktionen des Baums sind, trägt das; für die drei gegen eine äussere Quelle trägt es **nicht**, und dieser Schalter wäre dort auch nicht die Abhilfe — siehe *Frische Ergebnisse* unten. |
+| „Require branches to be up to date" | **aus** — sonst müsste jeder Branch vor dem Merge neu auf `master` gesetzt werden, auch wenn sich nichts überschneidet. Für die fünf Checks, die reine Funktionen des Baums sind, trägt das; für die drei, deren Ergebnis ausserhalb des Baums entsteht, trägt es **nicht**, und dieser Schalter wäre dort auch nicht die Abhilfe — siehe *Frische Ergebnisse* unten. |
 | Merge Queue | **an** — seit 2026-12-17, `000-000-0112` / ADR 0001. Gemergt wird nicht der Branch, sondern ein Kandidat aus Branch **und** aktuellem `master`, und die acht Checks laufen darauf noch einmal. Ein grünes Häkchen von gestern reicht damit nicht mehr. |
 | Wo eingestellt | *Settings → Rulesets* — **nicht** unter *Branches*; zwei Regelwerke nebeneinander widersprechen sich irgendwann |
 
@@ -48,15 +48,24 @@ wegzulassen hätte den Schutz auf das reduziert, was ohnehin jeder lokal sieht.
 **Die Freigabe-Frage bleibt offen, nicht beantwortet für immer.** Sie wird nachgezogen, sobald
 mehr als eine Person committet — dann ist sie wirksam statt blockierend.
 
-### Frische Ergebnisse — fünf Checks prüfen den Baum, drei prüfen gegen die Aussenwelt
+### Frische Ergebnisse — drei Arten von Checks, nicht zwei
 
-**Festgehalten mit `000-000-0112`.** Die acht erforderlichen Checks sind nicht gleichartig, und
-der Unterschied entscheidet, wie lange ein grünes Häkchen überhaupt etwas wert ist:
+**Festgehalten mit `000-000-0112`, geschärft mit `000-000-0117`.** Die acht erforderlichen Checks
+sind nicht gleichartig, und der Unterschied entscheidet zweierlei: wie lange ein grünes Häkchen
+etwas wert ist, und ob ein Pull Request sein rotes Ergebnis überhaupt beeinflussen kann.
 
-| Gruppe | Checks | Ergebnis ist eine Funktion von | Verfällt ein grünes Häkchen? |
-|---|---|---|---|
-| **Baum** | `check: Vorlagen-Konfiguration`, `check: PHPStan`, `test: PHP 8.3`, `test: PHP 8.4`, `test: PHP 8.5` | nur dem Code | **nein** — ohne Commit ändert sich nichts |
-| **Baum × Aussenwelt** | `check: composer audit` (Advisory-Datenbank), `check: Lock-Format` (Composer-Fassungen), `check: Bezugsweg von aussen` (das veröffentlichte Paket) | Code **und** Zeitpunkt | **ja** — ohne jeden Commit |
+| Art | Checks | Ergebnis hängt an | Verfällt ein grünes Häkchen? | Kann ein PR es grün machen? |
+|---|---|---|---|---|
+| **Baum** | `check: Vorlagen-Konfiguration`, `check: PHPStan`, `test: PHP 8.3`, `test: PHP 8.4`, `test: PHP 8.5` | nur dem Code | **nein** — ohne Commit ändert sich nichts | ja |
+| **Baum × fremde Quelle** | `check: composer audit` (Advisory-Datenbank), `check: Lock-Format` (Composer-Fassungen) | Code **und** Zeitpunkt | **ja** — ohne jeden Commit | ja — der Lock ist im Baum |
+| **Baum × eigenes Artefakt** | `check: Bezugsweg von aussen` (das von diesem Projekt **veröffentlichte** Paket) | Code **und** dem letzten Release | **ja** — ohne jeden Commit | **nur zur Hälfte** |
+
+**`000-000-0112` hat die letzten beiden Arten noch zusammengefasst, und das war zu grob.** Die
+dritte Art ist keine Abstufung der zweiten, sondern eine andere Sache: Bei `composer audit` liegt
+die Korrektur im Baum — ein Lock-Bump macht den Check grün, der Pull Request löst sein eigenes
+Problem. Bei `Bezugsweg` liegt die eine Hälfte ausserhalb des Baums, und zwar in einem Artefakt,
+das **dieses Projekt selbst** herausgegeben hat. **Nur diese Art kann eine Änderung blockieren,
+die sie selbst reparieren würde.** Was daraus folgt, steht im nächsten Abschnitt.
 
 **Der Vorfall, an dem das aufgefallen ist.** PR #120 (Dependabot) lief am **2026-11-02** grün,
 die zehn `symfony/*`-Advisories kamen am **04.11.**, und der PR wurde am **06.11. gemergt — auf
@@ -95,6 +104,90 @@ Markierung `zeitplan-rot` offen ist, wird nicht gemergt. Der Meldeweg dafür ist
 `melden` in `pipeline.yml` (`tools/ci/zeitplan-melden.sh`) — ebenfalls `000-000-0112`, weil
 sechs rote Läufe im November und vier im Dezember beide Male nur durch Zufall oder von Hand
 gefunden wurden.
+
+### Wenn ein Pflicht-Check seine eigene Reparatur blockiert
+
+**Festgehalten mit `000-000-0117`, erlebt am 2026-12-09.** An diesem Tag war dieses Repository für
+**keinen** Pull Request merge-fähig — nicht wegen eines Fehlers in einer Änderung, sondern weil
+`check: Bezugsweg von aussen` am veröffentlichten Paket hängt und dieses Paket aus sich heraus
+unbrauchbar geworden war:
+
+```
+grüner Bezugsweg   ←  braucht einen neuen Tag auf contentfly-framework-dist
+neuer Tag          ←  braucht den Fix auf master
+Merge auf master   ←  braucht alle acht Pflicht-Checks grün, Bezugsweg eingeschlossen
+```
+
+**Der Kreis ist durch Arbeit an einem Branch nicht zu öffnen.** Das veröffentlichte `v2.5.1`
+verlangte `phpmailer/phpmailer: ^6.10`, dessen ganze Reihe seit dem 04.12.2026 Advisories trug;
+Composer ≥ 2.9 lädt solche Fassungen bei der Auflösung nicht (`policy.advisories.block`), also
+endete `composer install` mit *„Your requirements could not be resolved…"*. Belegt an zwei Läufen:
+`48252819853` (vor dem Fix) und `48261209834` (nach dem Fix, sieben Checks grün) — derselbe rote
+Bezugsweg, dieselbe Meldung. **Der Check sagte die Wahrheit:** Das ausgelieferte Produkt war
+kaputt.
+
+**Wann das wiederkommt:** jedes Mal, wenn eine Abhängigkeit des **veröffentlichten** Pakets ein
+Advisory bekommt, für das es **innerhalb der veröffentlichten Constraint** keine Korrektur gibt.
+Bei `000-000-0109`, `0111`, `0113` und `0118` trat es nicht auf, weil `^7.4` die Korrektur schon
+zuliess — der Lock wanderte, die veröffentlichte Constraint blieb auflösbar.
+
+#### Der Check bleibt erforderlich — und warum
+
+**Entschieden mit `000-000-0117`, ADR 0002.** Die naheliegende Abhilfe wäre, ihn aus der
+Pflichtliste eines Pull Requests zu nehmen: Was ein PR nicht beeinflussen kann, soll ihn nicht
+blockieren. **Die Prämisse stimmt aber nur zur Hälfte**, und das ist der Grund gegen den Schritt:
+
+`tools/ci/bezugsweg-pruefen.sh` ist eine **Kreuzprobe**. Das Paket `areanet/contentfly` kommt vom
+veröffentlichten Artefakt — das kann kein PR ändern. Das Projekt, in das es installiert wird,
+kommt dagegen **aus dem Checkout**: `.htaccess`, `bin`, `custom`, `data`, `index.php`, `plugins`,
+`favicon.ico`, `robots.txt` (Skript, Abschnitt *Die Wurzel dieses Repos ist zugleich das
+Skeleton*). Eine Änderung an diesen Pfaden kann den Check sehr wohl rot machen — und **kein
+anderer Check sieht das**: Die Suite läuft gegen das `path`-Repository im Baum,
+`check: Vorlagen-Konfiguration` prüft nur, dass keine installierte `custom/config.php` in die
+Historie gerät. `Bezugsweg` ist das einzige Gate, das das Skeleton gegen das ausgelieferte Paket
+prüft.
+
+Ihn zu verschieben hiesse, diese Hälfte der Deckung aufzugeben — gegen einen Blockadefall, der
+vier von fünf Advisory-Runden gar nicht auftrat. Dafür gibt es den Notausgang darunter.
+
+#### Der Notausgang — und er hat ein Ende
+
+Nur zu gehen, wenn der rote Bezugsweg **nachweislich** am veröffentlichten Paket liegt und nicht
+an der Änderung. Prüfen heisst: Lauf auf einem Branch, der die Skeleton-Pfade **nicht** anfasst,
+ist ebenfalls rot.
+
+1. **Vorher-Zustand sichern, in dieses Dokument, nicht in eine Datei.** Die Pflichtliste frisch von
+   der API lesen und die Contexts **in ihrer Reihenfolge** hier notieren, dazu `updated_at`. Eine
+   JSON-Sicherung im Scratchpad ist am nächsten Tag weg.
+2. **Genau eine Zeile ändern:** `check: Bezugsweg von aussen` aus `required_status_checks` des
+   Rulesets `master-schutz` entfernen — 8 → 7. **Nicht** über `bypass_actors`: Ein Bypass-Actor
+   hebt *alle* Regeln auf und bleibt unsichtbar, ein fehlender Context ist eine Zeile im Diff.
+3. **Mergen, Tag setzen, ausliefern.** Der Check bleibt sichtbar und rot, nur nicht erforderlich.
+4. **Zurückstellen, sobald der Check auf demselben Commit grün wird.** Kein neuer Commit, nur ein
+   erneuter Lauf — wird er grün, ist das der Beleg, dass das Release die Ursache war.
+5. **Vor dem Schreiben die Ist-Liste gegen das Protokoll prüfen**, programmatisch: Fehlt genau der
+   eine dokumentierte Context, wird zurückgestellt. Weicht sie ab, wird **nichts** geschrieben —
+   in der Zwischenzeit kann jemand anders an der Liste gedreht haben.
+
+**Solange der Abschnitt im Task kein Ende nennt, ist `master` schwächer geschützt als vorgesehen.**
+Eine Regeländerung ohne festgehaltenes Ende ist eine dauerhaft offene Regel, und genau so verliert
+man einen Schutz, ohne es zu merken.
+
+**Einmal gegangen, mit Zeiten** (`000-000-0116`, Protokoll im Task `000-000-0117`):
+
+| | |
+|---|---|
+| Geöffnet | 2026-12-09, **10:11:10 +01:00** — eine Zeile, 8 → 7; PR #134 ging von `BLOCKED` auf `MERGEABLE`/`UNSTABLE` |
+| Zurückgestellt | 2026-12-09, **11:34:52 +01:00**, nachdem `v2.6.0` draussen war |
+| Der Beleg | Lauf **`48280566302`** auf `3d2ae0b1` — **derselbe** Lauf, der vorher rot war, nur erneut gefahren. Keine Zeile Code dazwischen |
+
+#### Was die Merge Queue daran ändert
+
+**Seit 2026-12-17 ist es enger, nicht weiter** (ADR 0001). Die Queue fährt die acht Checks auf dem
+Merge-Kandidaten noch einmal, `Bezugsweg` eingeschlossen. Ein grünes Häkchen von vorher trägt
+nicht mehr über den Merge hinweg — in der Blockade heisst das: Sie lässt sich nicht mehr dadurch
+umgehen, dass man vor dem Bruch des Pakets grün geworden ist. Der Notausgang oben ist damit nicht
+mehr der bequemste Weg, sondern der einzige.
 
 ### `check: Lock-Format` — der achte erforderliche Check
 

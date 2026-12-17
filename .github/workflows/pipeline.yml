@@ -266,8 +266,16 @@ jobs:
     #    teurer ist als die anderen beiden (rund 70 Sekunden statt 15, plus Datenbank), ist
     #    der Preis — gemessen an fuenf Tagen Blindflug ist er klein.
     #
-    #    WAS DAS NICHT ENTSCHEIDET: ob dieser Check in der Pflichtliste eines Pull Requests
-    #    stehen soll. Das ist die Frage von 000-000-0117 und wird dort beantwortet.
+    # 3. PFLICHT-CHECK EINES PULL REQUESTS — ENTSCHIEDEN MIT 000-000-0117, ADR 0002. Er
+    #    bleibt es. Der naheliegende Einwand lautet, ein Check, den kein Pull Request
+    #    beeinflussen kann, gehoere nicht in dessen Pflichtliste. Die Praemisse stimmt aber
+    #    nur zur Haelfte: Dieser Job ist eine KREUZPROBE. Das Paket kommt vom
+    #    veroeffentlichten Artefakt, das Projekt drumherum aber aus dem Checkout
+    #    (bezugsweg-pruefen.sh kopiert .htaccess bin custom data index.php plugins). Eine
+    #    Aenderung an diesen Pfaden kann den Check rot machen, und kein anderer Check sieht
+    #    das — die Suite laeuft gegen das path-Repository im Baum. Fuer die Blockade gibt es
+    #    stattdessen den Notausgang in an_project/docs/git.md, mit protokolliertem Anfang UND
+    #    Ende.
     if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     container: php:8.3-cli
