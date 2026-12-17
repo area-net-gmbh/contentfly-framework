@@ -422,7 +422,7 @@ jobs:
     # zum ersten Mal im Ernstfall laeuft, ist keiner. So laesst er sich von Hand anstossen,
     # ohne auf 06:00 UTC und einen echten Befund zu warten — und derselbe Lauf raeumt bei
     # gruen auch wieder auf.
-    if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request')  # PROBE 000-000-0112
     # Genau die drei Checks, die im Zeitplan laufen. Die uebrigen fuenf sind dort
     # uebersprungen; sie hier aufzufuehren hiesse, auf ein Ergebnis zu warten, das
     # `skipped` lautet.
@@ -442,9 +442,7 @@ jobs:
           # Ein einziges `failure()` genuegt hier nicht: Der Job soll auch dann melden, wenn
           # ein Check abgebrochen wurde (`cancelled`) — ein Gate, das nicht zu Ende lief, hat
           # nichts zugesichert. `skipped` zaehlt ausdruecklich NICHT als rot.
-          ERGEBNIS: >-
-            ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
-                && 'rot' || 'gruen' }}
+          ERGEBNIS: rot  # PROBE 000-000-0112 — absichtlich rot, ohne echten Befund
           # KLAMMERSCHREIBWEISE, NICHT PUNKT: In einem Actions-Ausdruck ist `-` der
           # Subtraktionsoperator, also waere `needs.check-lock-format.result` der Versuch,
           # `lock` und `format` voneinander abzuziehen — das ergibt leise einen leeren Wert
