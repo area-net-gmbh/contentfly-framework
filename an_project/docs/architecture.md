@@ -26,6 +26,7 @@ im jeweiligen ADR, nicht hier.
 |---|---|---|
 | [0001](adr/0001-frische-ergebnisse-fuer-aeussere-gates.md) | Gates gegen eine äussere Quelle laufen unmittelbar vor dem Merge erneut | accepted |
 | [0002](adr/0002-bezugsweg-bleibt-pflichtcheck.md) | `check: Bezugsweg von aussen` bleibt Pflicht-Check eines Pull Requests | accepted |
+| [0003](adr/0003-bezugsweg-ohne-github-api.md) | Der dokumentierte Bezugsweg kommt ohne die GitHub-REST-API aus | accepted |
 
 Die Abschnitte unter *Key decisions* sind die älteren, inline geführten Entscheidungen aus der
 Zeit vor den ADRs; sie bleiben, wo sie sind.

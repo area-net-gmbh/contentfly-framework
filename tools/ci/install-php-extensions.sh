@@ -27,9 +27,10 @@
 #              git-Historie der Framework-Kopie eines Projekts, um einen Projekt-Patch von
 #              einer Entfernung durch das Framework zu unterscheiden. Siehe unten.
 #
-#   openssh-   Für tools/ci/bezugsweg-pruefen.sh: Es bezieht das Paket über SSH aus dem
-#   client     Paket-Repository. Ohne das Paket fehlt nicht nur `ssh-keyscan`, sondern
-#              `ssh` selbst — Composer könnte gar nicht klonen. Siehe unten.
+#   openssh-   HISTORISCH für tools/ci/bezugsweg-pruefen.sh, als es das Paket noch über SSH
+#   client     bezog. Seit 000-000-0107 geht dieser Weg nachweislich über HTTPS und nie über
+#              SSH — das Paket wird dafür nicht mehr gebraucht. Es steht noch hier, weil
+#              seine Entfernung eine eigene Entscheidung ist; siehe unten.
 #
 # mbstring, ctype, json, openssl, filter, hash, phar und tokenizer bringt das Image mit.
 # Was es NICHT mitbringt und was hier deshalb dazukommt: siehe die beiden Blöcke unten.
@@ -89,6 +90,14 @@
 # WARUM ES IN paket.yml OHNE GING: Jener Job läuft ohne `container:` auf ubuntu-latest, und
 # das Runner-Image bringt openssh-client mit. Wer die beiden Workflows einmal vereinheitlicht,
 # fällt genau hier hinein — deshalb steht es hier und nicht als Zeile in einem der beiden.
+#
+# NACHTRAG 000-000-0107: Der Bezugsweg geht nicht mehr über SSH, und das war nicht einmal ein
+# Verlust — er ging schon seit 000-000-0087 über HTTPS. Dass `ssh` im Container LAG, war sogar
+# die Voraussetzung dafür, dass Composers SSH-Ausweichen weit genug kam, um mit
+# „Host key verification failed" zu enden, statt sofort an einem fehlenden Kommando zu
+# scheitern. Ob das Paket jetzt entfällt, ist eine eigene Frage: Es wiegt wenig, und wer es
+# streicht, muss nachsehen, ob nicht ein anderer Schritt im Container `ssh` erwartet. Dieser
+# Task hat es deshalb stehen lassen und nur die Begründung berichtigt.
 
 set -eu
 
@@ -101,7 +110,7 @@ set -eu
 schritt "Paketlisten holen" \
     apt-get update -q
 
-schritt "Systempakete für gd, ldap, Composer, das Inventar-Werkzeug und den SSH-Bezug" \
+schritt "Systempakete für gd, ldap, Composer und das Inventar-Werkzeug" \
     apt-get install -y -q --no-install-recommends \
         libpng-dev \
         libjpeg62-turbo-dev \
@@ -126,4 +135,4 @@ echo "✓ PHP $(php -r 'echo PHP_VERSION;') mit:"
 php -m | grep -E '^(pdo_mysql|gd|ldap|mbstring|json|openssl|tokenizer)$' | sed 's/^/    /'
 echo "    unzip $(unzip -v | head -1 | cut -d' ' -f2) (Composer-Entpacker, keine PHP-Erweiterung)"
 echo "    $(git --version) (für tools/migration/inventory.php, nicht für Composer)"
-echo "    openssh-client $(dpkg-query -W -f='${Version}' openssh-client) (für den SSH-Bezug in tools/ci/bezugsweg-pruefen.sh)"
+echo "    openssh-client $(dpkg-query -W -f='${Version}' openssh-client) (historisch, siehe Kopf — seit 000-000-0107 nicht mehr für den Bezugsweg nötig)"
