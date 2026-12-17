@@ -54,7 +54,10 @@ strukturell ausgeschlossen statt nur unwahrscheinlich gemacht.
 - **Positiv:** Die Queue fährt den Kandidaten aus Branch **und** aktuellem `master`, womit die
   Begründung für „Require branches to be up to date" endgültig entfällt — ohne dessen Kosten.
 - **Negativ / in Kauf genommen:** Der Merge läuft nicht mehr sofort, sondern über die Queue;
-  bei einem Einzelentwickler sind das rund vier Minuten Wartezeit je Merge statt null.
+  bei einem Einzelentwickler ist das Wartezeit je Merge statt null. **Nachgemessen am ersten
+  Kandidaten-Lauf** (PR #143, Lauf `50009950135`): 08:25:45 → 08:30:37 UTC, also **4m52s**, Merge
+  um 08:30:50. Die ursprünglich angesetzten „rund vier Minuten" waren knapp gerechnet; die
+  Grössenordnung stimmt.
 - **Negativ / in Kauf genommen:** `check: Bezugsweg von aussen` läuft damit auch im
   Merge-Kandidaten. Steht das veröffentlichte Paket gerade auf einem kaputten Stand, blockiert
   die Queue genau die Änderung, die ihn repariert — das ist die Zirkularität aus

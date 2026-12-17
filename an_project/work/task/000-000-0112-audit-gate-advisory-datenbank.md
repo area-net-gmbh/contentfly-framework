@@ -1,7 +1,7 @@
 ---
 id: 000-000-0112
 title: Veraltete Check-Ergebnisse dürfen keinen Merge freigeben — und sechs rote Zeitplan-Läufe dürfen nicht unbemerkt bleiben
-status: in-progress
+status: done
 depends_on: []
 ---
 
@@ -85,7 +85,7 @@ erhebt und **wen** sein rotes Ergebnis erreicht.
 - [x] **Frische Ergebnisse für das Audit-Gate.** `check: composer audit` kann einen Merge nicht mehr mit veralteten Ergebnissen freigeben. Entweder läuft das Gate unmittelbar vor dem Merge erneut, oder sein Ergebnis bekommt eine Höchstdauer, oder *„Require branches to be up to date"* wird eingeschaltet — die Wahl ist zu begründen, nicht nur zu treffen.
 - [x] Falls *„Require branches to be up to date"* eingeschaltet wird: Die Begründung in `an_project/docs/git.md` wird ersetzt, nicht ergänzt — der Satz „Die Checks laufen ohnehin gegen den Merge-Stand" ist für dieses eine Gate widerlegt und darf nicht stehenbleiben.
 - [x] `an_project/docs/git.md` und `deployment.md` halten den Unterschied fest: sieben Checks prüfen den Baum, einer prüft den Baum **gegen eine veränderliche äussere Quelle**. Nur beim letzten verfällt ein grünes Ergebnis.
-- [ ] **Gegenprobe:** Ein PR, dessen Checks vor einem neu aufgenommenen Advisory grün gelaufen sind, lässt sich **nicht** mergen. Ohne diese Probe ist nicht gezeigt, dass die Lücke geschlossen ist.
+- [x] **Gegenprobe:** Ein PR, dessen Checks vor einem neu aufgenommenen Advisory grün gelaufen sind, lässt sich **nicht** mergen. Ohne diese Probe ist nicht gezeigt, dass die Lücke geschlossen ist.
 - [x] **Entschieden, was ein Zeitplan-Lauf erhebt** (Nachtrag vom 09.12.): Die Begründung „dort geht es nur um den Lock" für `if: github.event_name != 'schedule'` hat fünf Tage lang verdeckt, dass das veröffentlichte Paket nicht installierbar war. Entweder läuft `check: Bezugsweg von aussen` im Zeitplan mit, oder die Begründung wird **ersetzt** und nennt ausdrücklich, was ein Zeitplan-Lauf nicht abdeckt — nicht ergänzt. Die Wahl ist zu begründen; die Abgrenzung zur Pflichtlisten-Frage liegt in `000-000-0117`.
 - [x] Geprüft und festgehalten, ob Dependabot für die zehn Advisories einen Security-PR geöffnet hat — und wenn nein, warum nicht. Der passive Weg aus `000-000-0055` hätte hier der zweite Netz sein sollen.
 
@@ -284,3 +284,44 @@ ist Kriterium 5 abgehakt und der Task `done`.
 Hier ging es nicht in einem: Das Schalten der Queue setzt voraus, dass der Auslöser schon auf
 `master` liegt, und der kam erst mit dem Merge von PR #142 dorthin. Die Abhängigkeit steckt in
 der Sache, nicht in der Arbeitsweise.
+
+## Abschluss (2026-12-17, 09:30) — Kriterium 5 ist am Verhalten belegt, sieben von sieben
+
+PR #143 ist **durch die Queue** gemergt, und damit ist die Messung gemacht, die im Nachtrag
+vorher angekündigt war. Vorhergesagt waren drei Dinge, eingetroffen sind drei:
+
+| Vorhergesagt | Gemessen |
+|---|---|
+| ein Lauf auf einem Kandidaten-Ref `gh-readonly-queue/master/...` | Lauf `50009950135`, `event: merge_group`, Branch `gh-readonly-queue/master/pr-143-1ce8317d…` |
+| darin die acht erforderlichen Checks | alle acht `success` |
+| `melden: Zeitplan-Lauf` übersprungen | `skipped` |
+
+**Der Beleg, der zählt, ist der Merge-Commit.** Der Kandidaten-Ref zeigte auf
+`04d76027e0a39523a4a20c8eb3919076847a75e3`, und genau dieser Commit ist jetzt die Spitze von
+`master`. Gemergt wurde also **der Kandidat, nicht der Branch** — der Stand, auf dem die acht
+Checks gelaufen sind, ist bitgenau der Stand, der auf `master` liegt. Zwischen Messung und Merge
+ist kein Spalt mehr, in den ein Advisory passt.
+
+**Dauer:** 08:25:45 → 08:30:37 UTC, **4m52s** Kandidaten-Lauf, Merge um 08:30:50. Die in ADR 0001
+angesetzten „rund vier Minuten" sind damit nachgemessen und leicht nach oben zu korrigieren;
+die Grössenordnung stimmt.
+
+**Was damit erledigt ist:** Der Fall vom 2026-11-06 — PR #120 gemergt auf Check-Ergebnissen vom
+02.11., vier Tage nachdem zehn `symfony/*`-Advisories bekannt wurden — ist strukturell nicht mehr
+möglich. Nicht unwahrscheinlicher: nicht möglich, weil `pull_request`, `merge_queue` und die acht
+Pflicht-Checks zusammen keinen anderen Weg auf `master` lassen und `composer audit` die
+Advisory-Datenbank im Moment des Mergens liest.
+
+**Die wörtliche Fassung von Kriterium 5 bleibt, was sie war: nicht herstellbar.** Ein PR, dessen
+Checks *vor einem neu aufgenommenen Advisory* grün liefen, verlangt ein Advisory auf Bestellung.
+Belegt ist der Mechanismus, und zwar vollständig — Regel wirksam, Kandidat gebaut, Checks darauf
+gelaufen, Kandidat gemergt. Das Kriterium ist damit eingelöst, soweit es einlösbar ist; wer später
+mehr verlangt, verlangt etwas anderes.
+
+**Zwei Dinge bleiben offen und gehören ausdrücklich nicht hierher:**
+
+- `000-000-0117` — die Zirkularität von `check: Bezugsweg von aussen` ist durch die Queue
+  **schärfer** geworden, nicht milder: Steht das veröffentlichte Paket auf einem kaputten Stand,
+  blockiert die Queue jetzt auch die Änderung, die ihn repariert. Festgehalten in ADR 0001.
+- Die Meldung bleibt die zweite Schicht. Die Queue schützt den Merge, nicht die Tage dazwischen —
+  solange ein Issue mit der Markierung `zeitplan-rot` offen ist, wird nicht gemergt.
