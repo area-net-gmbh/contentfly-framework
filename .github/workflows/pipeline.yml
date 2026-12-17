@@ -279,6 +279,17 @@ jobs:
     if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     container: php:8.3-cli
+    # EXPLIZIT, WEIL EXPLIZIT ERSETZT (000-000-0119): Ein permissions-Block hebt die
+    # Repository-Vorgaben fuer diesen Job auf, statt sie zu ergaenzen. contents: read muss
+    # deshalb mit dabei stehen, sonst kann actions/checkout nicht mehr klonen.
+    #
+    # issues: write braucht der Meldeschritt unten. Das Token steht NUR an jenem Schritt und
+    # nicht am Job: Composer liest COMPOSER_AUTH und GITHUB_TOKEN aus der Umgebung, und der
+    # Bezug soll nachweislich ohne Zugang funktionieren (000-000-0087). Wer das Token
+    # hochzieht, nimmt dem Gate genau diese Aussage.
+    permissions:
+      contents: read
+      issues: write
     # DAS GATE AUS 011-002-0004. Es baut ein Projekt in einem frischen Verzeichnis AUSSERHALB
     # des Checkouts, bezieht Contentfly über das Paket-Repository und ruft die API auf.
     #
@@ -316,8 +327,76 @@ jobs:
       # WAS DAS GATE DADURCH MEHR KANN: Es läuft jetzt auch lokal, ohne Sondervariablen —
       # und damit dort, wo es gebraucht wird. In 000-000-0086 scheiterte die Abnahme zweimal
       # an der Umgebung statt am Paket, beide Male mit "Repository not found".
+      # ZWEI FEHLERBILDER, ZWEI ANTWORTEN (000-000-0119). Bis hierher fielen sie in einen
+      # roten Haken zusammen, und damit blockierte ein unbrauchbares Release jeden Pull
+      # Request — auch den, der es repariert (ADR 0002, Vorfall vom 2026-12-09).
+      #
+      #   Code  0   alles gruen
+      #   Code 75   das veroeffentlichte Paket ist nicht aufloesbar. Eine Aussage ueber das
+      #             letzte Release, die KEIN Pull Request aendern kann → blockiert nicht,
+      #             wird aber gemeldet. Woran das haengt, steht in bezugsweg-pruefen.sh,
+      #             Schritt 0: Composers ERROR_DEPENDENCY_RESOLUTION_FAILED, eine benannte
+      #             Konstante und keine Heuristik auf Meldungstexten.
+      #   sonst     blockiert. Der Netzfall landet auf Composers ERROR_GENERIC_FAILURE und
+      #             damit hier — dieses Gate faellt im Zweifel zu, nicht auf.
+      #
+      # KEIN continue-on-error: Das wuerde JEDEN Fehlschlag verstecken, auch den echten.
       - name: Ein Projekt von aussen aufsetzen
-        run: sh tools/ci/bezugsweg-pruefen.sh
+        id: bezugsweg
+        run: |
+          set +e
+          sh tools/ci/bezugsweg-pruefen.sh
+          CODE=$?
+          set -e
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          if [ "$CODE" -eq 75 ]; then
+              echo "::warning title=Bezugsweg::Das veroeffentlichte Paket ist nicht aufloesbar. Das blockiert diesen Pull Request nicht — der Vorfall steht als Issue mit der Markierung bezugsweg-unaufloesbar."
+              exit 0
+          fi
+          exit "$CODE"
+
+      # DER LAUTE AUSGANG. Nicht blockieren heisst hier nicht schweigen: Der Meldeweg aus
+      # 000-000-0112 macht daraus einen Vorfall MIT ZUSTAND — offen heisst „noch kaputt",
+      # und der naechste aufloesbare Lauf schliesst ihn von selbst. Eine Zeile im Lauf-Log
+      # waere ein Logbuch und kein Gate.
+      #
+      # Laeuft nur bei 0 oder 75, also nur wenn die Probe eine Aussage getroffen HAT. Bei
+      # jedem anderen Code weiss niemand etwas ueber die Aufloesbarkeit, und dann darf auch
+      # kein offener Vorfall entwarnt werden.
+      - name: "Unaufloesbares Release melden — oder entwarnen"
+        if: steps.bezugsweg.outputs.code == '0' || steps.bezugsweg.outputs.code == '75'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ERGEBNIS: ${{ steps.bezugsweg.outputs.code == '75' && 'rot' || 'gruen' }}
+          MARKIERUNG: bezugsweg-unaufloesbar
+          SACHE: "Bezugsweg-Check"
+          LABEL_TEXT: "Das veroeffentlichte Paket ist nicht aufloesbar (000-000-0119)"
+          TITEL: "Das veroeffentlichte Paket ist nicht aufloesbar"
+          EINLEITUNG: "Die Aufloesungsprobe aus `tools/ci/bezugsweg-pruefen.sh`, Schritt 0, konnte das veroeffentlichte Paket nicht aufloesen."
+          BEFUND: >-
+            Composer endete mit `ERROR_DEPENDENCY_RESOLUTION_FAILED` (2).
+            Constraint und Quelle stehen im Lauf-Log.
+          LAUF_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ERLAEUTERUNG: |
+            **Das blockiert keinen Pull Request** — anders als ein roter Zeitplan-Lauf. Die
+            Aussage betrifft das **letzte Release**, nicht die Aenderung, die gerade
+            eingereicht wird. Ein Pull Request kann sie nicht gruen machen; ihn deshalb
+            aufzuhalten hiesse, auch seine eigene Reparatur aufzuhalten. Genau das ist am
+            2026-12-09 passiert (ADR 0002).
+
+            **Die andere Haelfte des Gates blockiert weiterhin.** Passt das Skeleton nicht
+            zum Paket, wird `check: Bezugsweg von aussen` rot und der Pull Request ist nicht
+            mergebar. Aufgegeben ist nichts, getrennt sind zwei Aussagen.
+
+            **Was zu tun ist.** Ein Release veroeffentlichen, das die dokumentierte
+            Constraint wieder erfuellt — `an_project/docs/runbook.md` nennt sie, und sie
+            steht an genau einer Stelle. Danach schliesst sich dieses Issue beim naechsten
+            Lauf selbst.
+
+            **Solange es offen ist, ist das veroeffentlichte Paket fuer ein neues Projekt
+            nicht beziehbar.** Das trifft keinen Entwickler hier, aber jeden, der ein Projekt
+            aufsetzt.
+        run: sh tools/ci/zeitplan-melden.sh
 
   test:
     name: "test: PHP ${{ matrix.php }}"

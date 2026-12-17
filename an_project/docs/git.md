@@ -65,7 +65,8 @@ dritte Art ist keine Abstufung der zweiten, sondern eine andere Sache: Bei `comp
 die Korrektur im Baum — ein Lock-Bump macht den Check grün, der Pull Request löst sein eigenes
 Problem. Bei `Bezugsweg` liegt die eine Hälfte ausserhalb des Baums, und zwar in einem Artefakt,
 das **dieses Projekt selbst** herausgegeben hat. **Nur diese Art kann eine Änderung blockieren,
-die sie selbst reparieren würde.** Was daraus folgt, steht im nächsten Abschnitt.
+die sie selbst reparieren würde.** Was daraus folgt, steht im nächsten Abschnitt — seit
+`000-000-0119` handelt der Job nach dieser Halbierung selbst, statt sie nur zu beschreiben.
 
 **Der Vorfall, an dem das aufgefallen ist.** PR #120 (Dependabot) lief am **2026-11-02** grün,
 die zehn `symfony/*`-Advisories kamen am **04.11.**, und der PR wurde am **06.11. gemergt — auf
@@ -148,9 +149,44 @@ Historie gerät. `Bezugsweg` ist das einzige Gate, das das Skeleton gegen das au
 prüft.
 
 Ihn zu verschieben hiesse, diese Hälfte der Deckung aufzugeben — gegen einen Blockadefall, der
-vier von fünf Advisory-Runden gar nicht auftrat. Dafür gibt es den Notausgang darunter.
+vier von fünf Advisory-Runden gar nicht auftrat. Der Job trennt die beiden Hälften deshalb selbst,
+und erst wenn das nicht greift, gibt es den Notausgang.
+
+#### Der Job trennt seine Hälften selbst — die erste Antwort auf die Blockade
+
+**Seit `000-000-0119`, ADR 0002 fortgeschrieben.** Eine **Auflösungsprobe** läuft dem eigentlichen
+Bezug voran (`tools/ci/bezugsweg-pruefen.sh`, Schritt 0): ein winziges Projekt, das nur das
+veröffentlichte Repository und die dokumentierte Constraint nennt und **keine Datei aus dem
+Checkout anfasst**. Ist das Paket daraus nicht auflösbar, endet das Skript mit **75**, und der Job
+wertet genau diesen einen Code als bestanden — meldet ihn aber als Vorfall.
+
+**Was die Unterscheidung trägt, ist eine benannte Konstante und keine Heuristik.** Composer
+veröffentlicht seine Austrittscodes in `Composer\Installer`:
+
+| Lage | Composer | Antwort des Gates |
+|---|---|---|
+| auflösbar | `ERROR_NONE` (0) | läuft weiter, prüft das Skeleton |
+| nicht auflösbar | `ERROR_DEPENDENCY_RESOLUTION_FAILED` (2) | **Skript 75 → Job grün**, Vorfall gemeldet |
+| github.com nicht erreichbar | `ERROR_GENERIC_FAILURE` (1) | **blockiert** |
+| alles andere | — | **blockiert** |
+
+Gemessen gegen das echte Repository: `^2.0` → 0, `^9.0` → 2, abgeschnittenes Netz → 1. Der
+Netzfall landet also **nicht** im Freifahrtschein — dieses Gate fällt im Zweifel zu, nicht auf.
+`tests/Unit/Ci/BezugswegExitCodesTest.php` nagelt die Zuordnung fest und zusätzlich die beiden
+Eingaben der Probe: Wer die Constraint auf etwas Unerfüllbares senkt, bekäme sonst still einen
+grünen Pflicht-Check geschenkt.
+
+**Kein `continue-on-error`.** Das würde jeden Fehlschlag verstecken, auch den echten. Was hier
+nicht blockiert, ist **ein** benannter Fall — und er schweigt nicht, sondern bekommt über
+`tools/ci/zeitplan-melden.sh` ein Issue mit Zustand: offen heisst „noch kaputt", und der nächste
+auflösbare Lauf schliesst es von selbst.
 
 #### Der Notausgang — und er hat ein Ende
+
+**Seit `000-000-0119` der Restfall, nicht der Regelweg.** Den Fall vom 2026-12-09 — Paket nicht
+auflösbar — fängt die Probe oben ab, ohne dass jemand eine Schutzregel anfasst. Der Notausgang
+bleibt für das, was sie *nicht* abfängt: ein tatsächlich gebrochenes Skeleton, ein Abbruch vor der
+Aussage, ein Fehlerbild, das noch niemand gesehen hat.
 
 Nur zu gehen, wenn der rote Bezugsweg **nachweislich** am veröffentlichten Paket liegt und nicht
 an der Änderung. Prüfen heisst: Lauf auf einem Branch, der die Skeleton-Pfade **nicht** anfasst,
@@ -186,8 +222,11 @@ man einen Schutz, ohne es zu merken.
 **Seit 2026-12-17 ist es enger, nicht weiter** (ADR 0001). Die Queue fährt die acht Checks auf dem
 Merge-Kandidaten noch einmal, `Bezugsweg` eingeschlossen. Ein grünes Häkchen von vorher trägt
 nicht mehr über den Merge hinweg — in der Blockade heisst das: Sie lässt sich nicht mehr dadurch
-umgehen, dass man vor dem Bruch des Pakets grün geworden ist. Der Notausgang oben ist damit nicht
-mehr der bequemste Weg, sondern der einzige.
+umgehen, dass man vor dem Bruch des Pakets grün geworden ist.
+
+Bis `000-000-0119` war der Notausgang damit nicht mehr der bequemste Weg, sondern der einzige.
+Seither nimmt die Auflösungsprobe ihm den häufigsten Anlass ab — für die Skeleton-Hälfte bleibt
+die Enge dagegen genau so gewollt.
 
 ### `check: Lock-Format` — der achte erforderliche Check
 

@@ -111,6 +111,8 @@ class EnglishOnlyTest extends TestCase
         array('tests/Unit/Ci/CiStepsTest.php', 'audit-ausnahmen-pruefen.sh', 'script name in tools/ci'),
         array('tests/Unit/Ci/CiStepsTest.php', 'bezugsweg-pruefen.sh', 'script name in tools/ci (011-002-0004)'),
         array('tests/Unit/Ci/CiStepsTest.php', '$FEHLERLOG', 'variable name in tools/ci/audit-ausnahmen-pruefen.sh'),
+        array('tests/Unit/Ci/BezugswegExitCodesTest.php', 'bezugsweg-pruefen.sh', 'script name in tools/ci (011-002-0004)'),
+        array('tests/Unit/Ci/BezugswegExitCodesTest.php', 'check: Bezugsweg von aussen', 'the GitHub check context, spelled as the master-schutz ruleset spells it; translating it would name a context that does not exist'),
         array('tests/README.md', 'audit-ausnahmen-pruefen.sh', 'script name in tools/ci'),
         array('tests/README.md', 'deprecations-pruefen.sh', 'script name in tools/ci'),
         array('tests/Unit/Migration/MigrationGuideTest.php', '**%d Einträge in %d Abschnitten**', 'sentence the test reads from an_project/docs/migration.md'),

@@ -507,10 +507,21 @@ von aussen, das Projekt drumherum aber aus dem Checkout (`bin`, `custom`, `data`
 diesen Pfaden kann ihn rot machen, und **kein anderer Check sieht das**: Die Suite läuft gegen das
 `path`-Repository im Baum. Ihn zu verschieben hiesse, diese Deckung aufzugeben.
 
-**Der Ausweg steht in `an_project/docs/git.md`**, Abschnitt *Der Notausgang — und er hat ein Ende*:
-welche eine Zeile im Ruleset geändert wird, warum nicht über `bypass_actors`, wie das Zurückstellen
-belegt wird — und dass eine Regeländerung ohne festgehaltenes Ende eine dauerhaft offene Regel ist.
-Hier steht nur, **warum** es diese Lage gibt; die Schritte stehen einmal, und zwar dort.
+**Seit `000-000-0119` trennt der Job die beiden Hälften selbst.** Eine Auflösungsprobe läuft dem
+Bezug voran und fasst keine Datei aus dem Checkout an; ist das veröffentlichte Paket daraus nicht
+auflösbar, endet das Skript mit **75** und der Job wertet diesen einen Code als bestanden — meldet
+ihn aber als Vorfall. Blockierend bleibt alles andere, der Netzfall eingeschlossen: Dieses Gate
+fällt im Zweifel zu, nicht auf. Die Unterscheidung hängt an Composers
+`ERROR_DEPENDENCY_RESOLUTION_FAILED` (2) gegen `ERROR_GENERIC_FAILURE` (1), also an benannten
+Konstanten und nicht an Meldungstexten; `tests/Unit/Ci/BezugswegExitCodesTest.php` nagelt die
+Zuordnung und die beiden Eingaben der Probe fest. Die Tabelle dazu steht in
+`an_project/docs/git.md`, Abschnitt *Der Job trennt seine Hälften selbst*.
+
+**Der Notausgang bleibt für den Rest** — `an_project/docs/git.md`, Abschnitt *Der Notausgang — und
+er hat ein Ende*: welche eine Zeile im Ruleset geändert wird, warum nicht über `bypass_actors`, wie
+das Zurückstellen belegt wird — und dass eine Regeländerung ohne festgehaltenes Ende eine dauerhaft
+offene Regel ist. Hier steht nur, **warum** es diese Lage gibt; die Schritte stehen einmal, und
+zwar dort.
 
 ### Ein roter Zeitplan-Lauf meldet sich
 

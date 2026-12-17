@@ -70,6 +70,43 @@ LAUF_URL="${LAUF_URL:-}"
 BEFUND="${BEFUND:-}"
 MARKIERUNG="${MARKIERUNG:-zeitplan-rot}"
 
+# ── Die Texte sind Parameter (000-000-0119) ───────────────────────────────────────────
+#
+# Die Zustandslogik darunter ist unverändert: ein Vorfall je Markierung, Kommentar beim
+# zweiten Mal, Kommentar und Schliessen bei Entwarnung. Nur die vier menschenlesbaren
+# Zeichenketten sind herausgezogen, damit ein zweiter Meldefall nicht eine zweite Kopie
+# dieser Zustandsmaschine braucht. DIE VORGABEN SIND WÖRTLICH DIE BISHERIGEN — für den
+# Aufrufer aus 000-000-0112 ändert sich dadurch kein Zeichen.
+SACHE="${SACHE:-Zeitplan-Lauf}"
+LABEL_TEXT="${LABEL_TEXT:-Ein geplanter Pipeline-Lauf ist rot (000-000-0112)}"
+TITEL="${TITEL:-Zeitplan-Lauf ist rot}"
+EINLEITUNG="${EINLEITUNG:-Der tägliche Pipeline-Lauf (06:00 UTC) ist fehlgeschlagen.}"
+if [ -z "${ERLAEUTERUNG:-}" ]; then
+    # Quotiertes Here-Doc: Backticks und $ bleiben stehen, wie sie dastehen.
+    ERLAEUTERUNG=$(cat <<'ERLAEUTERUNG_EOF'
+**Was das heisst.** Der Zeitplan-Lauf prüft den committeten Lock gegen die
+Advisory-Datenbank und das veröffentlichte Paket gegen seinen Bezugsweg — beides sind
+**veränderliche äussere Quellen**. Ein roter Lauf ohne neuen Commit heisst deshalb nicht,
+dass jemand etwas kaputt gemacht hat, sondern dass sich die Aussenwelt geändert hat.
+
+**Solange dieses Issue offen ist, wird auf `master` nicht gemergt.** Das Gate hängt an
+keinem Branch: Ein grünes Häkchen an einem Pull Request kann älter sein als der Befund.
+
+**Was zu tun ist.** Den Lauf öffnen, das rote Gate lesen, und danach:
+
+- `check: composer audit` rot → neue Advisories im Lock. Weg: ein eigener Task, Lock
+  heben (zuletzt `000-000-0118`), Pull Request.
+- `check: Lock-Format` rot → der Lock wurde von einer zu alten Composer-Version
+  zurückgestuft.
+- `check: Bezugsweg von aussen` rot → das **veröffentlichte** Paket ist nicht mehr
+  beziehbar. Das repariert kein Lock-Bump, sondern erst ein Release — und es kann die
+  Zirkularität aus `000-000-0117` auslösen: ohne Merge kein Tag, ohne Tag kein grüner
+  Bezugsweg, ohne grünen Bezugsweg kein Merge. Der Ausweg steht in
+  `an_project/docs/git.md`, Abschnitt *Der Notausgang — und er hat ein Ende*.
+ERLAEUTERUNG_EOF
+)
+fi
+
 if [ "$ERGEBNIS" != "rot" ] && [ "$ERGEBNIS" != "gruen" ]; then
     echo "✗ ERGEBNIS muss 'rot' oder 'gruen' sein, nicht '$ERGEBNIS'." >&2
     exit 1
@@ -102,18 +139,18 @@ VORFALL=$(gh issue list \
 
 if [ "$ERGEBNIS" = "gruen" ]; then
     if [ -z "$VORFALL" ]; then
-        echo "✓ Zeitplan-Lauf gruen, kein offener Vorfall — nichts zu tun."
+        echo "✓ $SACHE gruen, kein offener Vorfall — nichts zu tun."
         exit 0
     fi
 
     gh issue comment "$VORFALL" --repo "$GITHUB_REPOSITORY" --body \
-"**Wieder grün.** Der Zeitplan-Lauf ist durchgelaufen: $LAUF_URL
+"**Wieder grün.** Der Lauf ist durchgelaufen: $LAUF_URL
 
 Dieses Issue wird damit geschlossen. Eine neue Runde roter Läufe öffnet ein neues."
 
     gh issue close "$VORFALL" --repo "$GITHUB_REPOSITORY"
 
-    echo "✓ Vorfall #$VORFALL geschlossen — Zeitplan-Lauf wieder gruen."
+    echo "✓ Vorfall #$VORFALL geschlossen — $SACHE wieder gruen."
     exit 0
 fi
 
@@ -148,15 +185,15 @@ if [ "$LABEL_VORHANDEN" = "0" ]; then
     gh label create "$MARKIERUNG" \
         --repo "$GITHUB_REPOSITORY" \
         --color B60205 \
-        --description "Ein geplanter Pipeline-Lauf ist rot (000-000-0112)"
+        --description "$LABEL_TEXT"
 fi
 
 gh issue create \
     --repo "$GITHUB_REPOSITORY" \
     --label "$MARKIERUNG" \
-    --title "Zeitplan-Lauf ist rot — $(date -u '+%Y-%m-%d')" \
+    --title "$TITEL — $(date -u '+%Y-%m-%d')" \
     --body \
-"Der tägliche Pipeline-Lauf (06:00 UTC) ist fehlgeschlagen.
+"$EINLEITUNG
 
 $BEFUND
 
@@ -164,26 +201,8 @@ Lauf: $LAUF_URL
 
 ---
 
-**Was das heisst.** Der Zeitplan-Lauf prüft den committeten Lock gegen die
-Advisory-Datenbank und das veröffentlichte Paket gegen seinen Bezugsweg — beides sind
-**veränderliche äussere Quellen**. Ein roter Lauf ohne neuen Commit heisst deshalb nicht,
-dass jemand etwas kaputt gemacht hat, sondern dass sich die Aussenwelt geändert hat.
+$ERLAEUTERUNG
 
-**Solange dieses Issue offen ist, wird auf \`master\` nicht gemergt.** Das Gate hängt an
-keinem Branch: Ein grünes Häkchen an einem Pull Request kann älter sein als der Befund.
+Dieses Issue schliesst sich selbst beim nächsten grünen Lauf."
 
-**Was zu tun ist.** Den Lauf öffnen, das rote Gate lesen, und danach:
-
-- \`check: composer audit\` rot → neue Advisories im Lock. Weg: ein eigener Task, Lock
-  heben (zuletzt \`000-000-0118\`), Pull Request.
-- \`check: Lock-Format\` rot → der Lock wurde von einer zu alten Composer-Version
-  zurückgestuft.
-- \`check: Bezugsweg von aussen\` rot → das **veröffentlichte** Paket ist nicht mehr
-  beziehbar. Das repariert kein Lock-Bump, sondern erst ein Release — und es kann die
-  Zirkularität aus \`000-000-0117\` auslösen: ohne Merge kein Tag, ohne Tag kein grüner
-  Bezugsweg, ohne grünen Bezugsweg kein Merge. Der Ausweg steht in
-  \`an_project/docs/git.md\`, Abschnitt *Der Notausgang — und er hat ein Ende*.
-
-Dieses Issue schliesst sich selbst, sobald ein Zeitplan-Lauf wieder grün ist."
-
-echo "✓ Vorfall eroeffnet — Zeitplan-Lauf ist rot."
+echo "✓ Vorfall eroeffnet — $SACHE ist rot."
