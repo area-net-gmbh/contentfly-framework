@@ -17,6 +17,18 @@
 
 <!-- Die Schnittstellen, die stabil bleiben müssen. -->
 
+## Architecture decisions
+
+Kompakte Entscheidungsdokumente unter `an_project/docs/adr/`. **Nur Index** — der Inhalt steht
+im jeweiligen ADR, nicht hier.
+
+| ADR | Entscheidung | Status |
+|---|---|---|
+| [0001](adr/0001-frische-ergebnisse-fuer-aeussere-gates.md) | Gates gegen eine äussere Quelle laufen unmittelbar vor dem Merge erneut | accepted |
+
+Die Abschnitte unter *Key decisions* sind die älteren, inline geführten Entscheidungen aus der
+Zeit vor den ADRs; sie bleiben, wo sie sind.
+
 ## Key decisions
 
 <!-- Entscheidung · erwogene Alternativen · warum diese. -->

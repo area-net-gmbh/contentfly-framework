@@ -1,7 +1,7 @@
 ---
 id: 000-000-0112
 title: Veraltete Check-Ergebnisse dürfen keinen Merge freigeben — und sechs rote Zeitplan-Läufe dürfen nicht unbemerkt bleiben
-status: todo
+status: in-progress
 depends_on: []
 ---
 
@@ -83,11 +83,11 @@ erhebt und **wen** sein rotes Ergebnis erreicht.
 ## Acceptance criteria
 - [ ] **Der Zeitplan-Lauf meldet sich.** Ein fehlgeschlagener geplanter Lauf erzeugt eine Benachrichtigung, die tatsächlich ankommt — nachgewiesen an einem absichtlich rot gemachten Lauf, nicht an der Konfiguration.
 - [ ] **Frische Ergebnisse für das Audit-Gate.** `check: composer audit` kann einen Merge nicht mehr mit veralteten Ergebnissen freigeben. Entweder läuft das Gate unmittelbar vor dem Merge erneut, oder sein Ergebnis bekommt eine Höchstdauer, oder *„Require branches to be up to date"* wird eingeschaltet — die Wahl ist zu begründen, nicht nur zu treffen.
-- [ ] Falls *„Require branches to be up to date"* eingeschaltet wird: Die Begründung in `an_project/docs/git.md` wird ersetzt, nicht ergänzt — der Satz „Die Checks laufen ohnehin gegen den Merge-Stand" ist für dieses eine Gate widerlegt und darf nicht stehenbleiben.
-- [ ] `an_project/docs/git.md` und `deployment.md` halten den Unterschied fest: sieben Checks prüfen den Baum, einer prüft den Baum **gegen eine veränderliche äussere Quelle**. Nur beim letzten verfällt ein grünes Ergebnis.
+- [x] Falls *„Require branches to be up to date"* eingeschaltet wird: Die Begründung in `an_project/docs/git.md` wird ersetzt, nicht ergänzt — der Satz „Die Checks laufen ohnehin gegen den Merge-Stand" ist für dieses eine Gate widerlegt und darf nicht stehenbleiben.
+- [x] `an_project/docs/git.md` und `deployment.md` halten den Unterschied fest: sieben Checks prüfen den Baum, einer prüft den Baum **gegen eine veränderliche äussere Quelle**. Nur beim letzten verfällt ein grünes Ergebnis.
 - [ ] **Gegenprobe:** Ein PR, dessen Checks vor einem neu aufgenommenen Advisory grün gelaufen sind, lässt sich **nicht** mergen. Ohne diese Probe ist nicht gezeigt, dass die Lücke geschlossen ist.
-- [ ] **Entschieden, was ein Zeitplan-Lauf erhebt** (Nachtrag vom 09.12.): Die Begründung „dort geht es nur um den Lock" für `if: github.event_name != 'schedule'` hat fünf Tage lang verdeckt, dass das veröffentlichte Paket nicht installierbar war. Entweder läuft `check: Bezugsweg von aussen` im Zeitplan mit, oder die Begründung wird **ersetzt** und nennt ausdrücklich, was ein Zeitplan-Lauf nicht abdeckt — nicht ergänzt. Die Wahl ist zu begründen; die Abgrenzung zur Pflichtlisten-Frage liegt in `000-000-0117`.
-- [ ] Geprüft und festgehalten, ob Dependabot für die zehn Advisories einen Security-PR geöffnet hat — und wenn nein, warum nicht. Der passive Weg aus `000-000-0055` hätte hier der zweite Netz sein sollen.
+- [x] **Entschieden, was ein Zeitplan-Lauf erhebt** (Nachtrag vom 09.12.): Die Begründung „dort geht es nur um den Lock" für `if: github.event_name != 'schedule'` hat fünf Tage lang verdeckt, dass das veröffentlichte Paket nicht installierbar war. Entweder läuft `check: Bezugsweg von aussen` im Zeitplan mit, oder die Begründung wird **ersetzt** und nennt ausdrücklich, was ein Zeitplan-Lauf nicht abdeckt — nicht ergänzt. Die Wahl ist zu begründen; die Abgrenzung zur Pflichtlisten-Frage liegt in `000-000-0117`.
+- [x] Geprüft und festgehalten, ob Dependabot für die zehn Advisories einen Security-PR geöffnet hat — und wenn nein, warum nicht. Der passive Weg aus `000-000-0055` hätte hier der zweite Netz sein sollen.
 
 ## Verification
 ```sh
@@ -103,3 +103,71 @@ Lauf-ID belegt. Wer sie nachprüft, braucht nichts zu glauben.
 Kein Lock-Bump — die zehn Advisories sind mit `000-000-0111` geschlossen und `master` ist mit
 dessen Merge wieder grün. Hier geht es ausschliesslich darum, dass der **nächste** Fall vor dem
 Merge auffällt statt fünf Tage später bei einer unverwandten Arbeit.
+
+## Zwischenstand (2026-12-17) — vier von sieben, und drei hängen an einer Freigabe
+
+**Vier Kriterien sind eingelöst, drei nicht — und die drei hängen alle an derselben Sache:**
+einer Änderung am Ruleset `master-schutz`, die nach dem Protokoll aus `000-000-0117` nicht ohne
+ausdrückliche Freigabe vorgenommen wird.
+
+### Was gebaut ist
+
+**Der Meldeweg (`tools/ci/zeitplan-melden.sh`, Job `melden` in `pipeline.yml`).** Ein roter
+Zeitplan-Lauf öffnet **ein** Issue mit der Markierung `zeitplan-rot`; jeder weitere rote Lauf
+hängt einen Kommentar an statt ein zweites Issue zu öffnen; ein grüner Lauf kommentiert und
+**schliesst** es. Als Issue und nicht als E-Mail, weil es kein Secret braucht, für das Team
+sichtbar ist und einen Zustand hat — offen heisst „noch rot". `workflow_dispatch` löst den Job
+absichtlich mit aus: Ein Meldeweg, der zum ersten Mal im Ernstfall läuft, ist keiner.
+
+**`check: Bezugsweg von aussen` läuft im Zeitplan mit** (Kriterium 6). Die Begründung „dort geht
+es nur um den Lock" ist in `pipeline.yml` **ersetzt**, nicht ergänzt, und nennt den Preis: rund
+70 Sekunden statt 15, plus Datenbank — gemessen an fünf Tagen Blindflug klein. Die
+Pflichtlisten-Frage bleibt ausdrücklich in `000-000-0117`.
+
+**Die Unterscheidung ist dokumentiert** (Kriterium 4), und zwar genauer als der Task sie
+ansetzte: Es sind **fünf gegen drei**, nicht sieben gegen einen. `check: Lock-Format` (seit
+`000-000-0106`) und `check: Bezugsweg von aussen` hängen ebenso an einer äusseren Quelle wie
+`check: composer audit`. Steht in `git.md` (*Frische Ergebnisse*) und `deployment.md`.
+
+**Der Satz ist ersetzt** (Kriterium 3) — und mit einem Befund, der ihn nicht nur abschwächt:
+*„Require branches to be up to date" hätte am Vorfall nichts geändert.* Zwischen dem 2026-11-01
+und dem Merge von PR #120 hat `master` **keinen einzigen Commit** bekommen; der einzige Eintrag
+im Fenster ist #120s eigener Merge-Commit `8ed4a1f9`. Der Branch war durchgehend „up to date",
+der Schalter hätte keinen neuen Lauf erzwungen, das Häkchen vom 02.11. hätte gezählt. Damit ist
+die im Task als dritte Möglichkeit angebotene Option **empirisch widerlegt**, nicht nur
+abgewogen.
+
+**Kriterium 7 ist beantwortet, und die Antwort ist härter als die Frage.** Dependabot hat für
+dieses Repository **noch nie** einen Alert erhoben — null in *allen* Zuständen (`open`, `fixed`,
+`dismissed`, `auto_dismissed`). Es ist nichts falsch eingestellt: `vulnerability-alerts` aktiv
+(HTTP 204), `dependabot_security_updates` `enabled`, `automated-security-fixes`
+`{"enabled":true,"paused":false}`, Dependency Graph mit 106 Paketen und 43 `symfony/*` auf
+konkreter Lock-Version. **Die Ursache sind zwei Datenbanken:** `composer audit` liest Packagist,
+Dependabot liest GHSA. Vier CVEs aus zwei Runden geprüft (`CVE-2026-133753`, `CVE-2026-134790`,
+`CVE-2026-149603`, `CVE-2026-149632`) — **keines in GHSA**; Gegenprobe mit `CVE-2020-5275`,
+`CVE-2024-50342`, `CVE-2017-16652` liefert jeweils ein `reviewed` GHSA, die Abfrage stimmt also.
+Jüngster GHSA-Eintrag zu `symfony/http-foundation`: **2026-10-27**. **Der passive Weg aus
+`000-000-0055` konnte für keine der drei Runden greifen** — `composer audit` ist nicht die
+schnellere Quelle, sondern die einzige. Das erhöht den Einsatz der Kriterien 1 und 2
+erheblich.
+
+**Nebenbei zwei sachliche Fehler berichtigt**, beide an Stellen, die dieser Task ohnehin anfasst:
+`deployment.md` führte `check-lock-format` gar nicht in der Job-Tabelle und sprach von „alle
+sechs Jobs dieser Tabelle sind erforderliche Checks" (es sind acht Checks aus sieben prüfenden
+Jobs); der Kommentar in `pipeline.yml` sprach von „den fuenf anderen Jobs", die die
+schedule-Bedingung tragen (es waren vier, seit `check-lock-format` mitläuft).
+
+**Entschieden und als ADR festgehalten:** `an_project/docs/adr/0001-frische-ergebnisse-fuer-aeussere-gates.md`,
+dazu der neu angelegte ADR-Index in `architecture.md`.
+
+### Was offen ist, und warum
+
+| Kriterium | Stand | Warum offen |
+|---|---|---|
+| **1 — Meldung kommt an** | Mechanik gebaut, grüner Pfad **lokal belegt** (Vorfallsuche läuft gegen das echte Repository, Eingabeprüfung greift) | Der Nachweis verlangt einen **absichtlich rot gemachten Lauf**. Der erzeugt ein echtes Issue im öffentlichen Repository — das ist der Nachweis, aber auch eine sichtbare Handlung nach aussen |
+| **2 — Frische Ergebnisse** | **entschieden** (ADR 0001: Merge Queue), **nicht geschaltet** | Braucht die Regel `merge_queue` im Ruleset `master-schutz` und die Repository-Einstellung. Eingriff in eine Schutzregel → Freigabe, Vorher-Zustand protokollieren |
+| **5 — Gegenprobe** | nicht möglich | Setzt Kriterium 2 voraus. **Und die wörtliche Fassung ist nicht herstellbar:** ein *neu veröffentlichtes* Advisory lässt sich nicht bestellen. Belegbar ist der **Mechanismus** — dass `check: composer audit` auf dem Merge-Kandidaten erneut läuft und der Merge ohne diesen Lauf nicht möglich ist. Das wird so belegt und nicht als das andere ausgegeben |
+
+**Der Status bleibt `in-progress`, nicht `review`.** Drei offene Kriterien sind kein
+Abschluss, und ein Task, der mit halber Zusicherung geschlossen wird, ist genau der Fehler,
+gegen den dieser Task geschrieben ist.

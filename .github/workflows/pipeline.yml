@@ -52,21 +52,50 @@ on:
     branches: [master]
   pull_request:
   workflow_dispatch:
-  # TAEGLICH UM 06:00 UTC — NUR FUER check-audit (000-000-0055).
+  # TAEGLICH UM 06:00 UTC — FUER DIE DREI CHECKS GEGEN EINE AEUSSERE QUELLE (000-000-0055,
+  # Umfang und Meldung mit 000-000-0112).
   #
   # Das Sicherheits-Gate lief bis zum 2026-09-17 ausschliesslich bei Push und Pull Request.
   # Wird zwei Wochen nicht committet, prueft es zwei Wochen nichts — obwohl taeglich neue
   # Advisories erscheinen. Der Lock aendert sich dabei nicht; die Datenbank, gegen die er
   # geprueft wird, schon. Genau das ist der Fall, den ein Auslöser am Commit nicht abdeckt.
   #
+  # ── WAS EIN ZEITPLAN-LAUF ERHEBT, UND WARUM GENAU DAS ───────────────────────────────
+  #
+  # Die acht erforderlichen Checks zerfallen in zwei Gruppen, und der Unterschied ist der
+  # Grund fuer diesen Auslöser:
+  #
+  #   FUNKTION DES BAUMS        check: Vorlagen-Konfiguration · check: PHPStan ·
+  #                             test: PHP 8.3/8.4/8.5
+  #                             Ihr Ergebnis haengt nur am Code. Ohne Commit aendert es
+  #                             sich nicht, ein Lauf ohne Commit sagt nichts Neues.
+  #                             -> `if: github.event_name != 'schedule'`
+  #
+  #   FUNKTION DES BAUMS *UND*  check: composer audit (Advisory-Datenbank) ·
+  #   EINER AEUSSEREN QUELLE    check: Lock-Format (Composer-Fassungen) ·
+  #                             check: Bezugsweg von aussen (das veroeffentlichte Paket)
+  #                             Ihr Ergebnis kann sich ohne jeden Commit aendern. Nur fuer
+  #                             sie traegt ein taeglicher Lauf ueberhaupt etwas aus.
+  #                             -> keine schedule-Bedingung
+  #
+  # `check: Bezugsweg von aussen` LAEUFT SEIT 000-000-0112 MIT. Hier stand bis dahin, im
+  # Zeitplan gehe es „nur um den Lock". Das hat fuenf Tage lang verdeckt, dass das
+  # veroeffentlichte Paket seit dem 04.12.2026 nicht mehr installierbar war: Die
+  # Ueberwachung meldete, der Lock sei verwundbar, und meldete nicht, dass das Produkt nicht
+  # mehr auslieferbar ist. Sichtbar wurde es erst am 09.12. an PR #134, dem ersten
+  # Nicht-Zeitplan-Lauf seit dem 04.12. Ein Lauf, der die Haelfte der Aussage ueberspringt,
+  # ist ein Gate ueber die halbe Aussage.
+  #
   # WARUM HIER UND NICHT IN EINEM EIGENEN WORKFLOW: Dann gaebe es zwei Definitionen desselben
-  # Jobs, und die zweite laeuft der ersten hinterher, sobald jemand eine aendert. Die fuenf
-  # anderen Jobs tragen stattdessen `if: github.event_name != 'schedule'` — sie werden im
-  # Zeitplan-Lauf uebersprungen, nicht ausgeschaltet.
+  # Jobs, und die zweite laeuft der ersten hinterher, sobald jemand eine aendert.
   #
   # Die Folge, wenn jemand einen neuen Job hinzufuegt und die Bedingung vergisst: Er laeuft
   # taeglich mit. Das kostet Runner-Zeit und bricht nichts — die umgekehrte Reihenfolge
   # (Bedingung vergessen heisst Gate laeuft nicht) waere die gefaehrliche.
+  #
+  # UND SEIT 000-000-0112 MELDET SICH EIN ROTER LAUF: siehe den Job `melden` am Dateiende.
+  # Ohne ihn war dieser Auslöser zweimal ein Logbuch statt eines Gates — sechs rote Laeufe
+  # im November, vier im Dezember, beide Male von Hand gefunden.
   schedule:
     - cron: '0 6 * * *'
 
@@ -192,25 +221,37 @@ jobs:
 
   bezugsweg:
     name: "check: Bezugsweg von aussen"
-    # Uebersprungen in zwei Faellen, und die Gruende sind verschieden:
+    # Uebersprungen nur noch bei DEPENDABOT — weil dieser Job bei einem Dependabot-PR nichts
+    # pruefen kann, was die Aenderung betrifft: Er bezieht das VEROEFFENTLICHTE Paket aus
+    # contentfly-framework-dist, und ein Bump im Lock DIESES Repositories aendert daran
+    # nichts. Die Testsuiten laufen weiter.
     #
-    # 1. ZEITPLAN-LAUF — dort geht es nur um den Lock (000-000-0055).
+    # ZWEI FRUEHERE GRUENDE SIND WEG, UND BEIDE AUSDRUECKLICH:
     #
-    # 2. DEPENDABOT — weil dieser Job bei einem Dependabot-PR nichts pruefen kann, was die
-    #    Aenderung betrifft: Er bezieht das VEROEFFENTLICHTE Paket aus
-    #    contentfly-framework-dist, und ein Bump im Lock DIESES Repositories aendert daran
-    #    nichts. Die Testsuiten laufen weiter.
-    #
-    #    DER ZWEITE GRUND IST MIT 000-000-0087 ENTFALLEN. Hier stand, der Job brauche
+    # 1. DER SCHLUESSEL (entfallen mit 000-000-0087). Hier stand, der Job brauche
     #    PAKET_REPO_DEPLOY_KEY, und ein Dependabot-PR bekomme die normalen
     #    Repository-Secrets nicht (er laeuft seit 2021 mit eingeschraenktem Token und einem
     #    eigenen Secret-Speicher) — ohne die Bedingung war JEDER Dependabot-PR rot, gemessen
-    #    an PR #13. Dazu die Ueberlegung, den Schluessel bewusst nicht zu teilen, weil ein
-    #    Dependabot-PR Workflow-Dateien aendern darf.
+    #    an PR #13. Das Paket-Repository ist oeffentlich, der Job braucht keinen Schluessel.
     #
-    #    Das Paket-Repository ist oeffentlich, der Job braucht keinen Schluessel mehr. Die
-    #    Bedingung bleibt trotzdem — sie traegt sich aus dem ersten Grund allein.
-    if: github.event_name != 'schedule' && github.actor != 'dependabot[bot]'
+    # 2. DER ZEITPLAN-LAUF (ERSETZT MIT 000-000-0112, NICHT ERGAENZT). Hier stand
+    #    `github.event_name != 'schedule'` mit der Begruendung, im Zeitplan gehe es „nur um
+    #    den Lock". DIESE BEGRUENDUNG WAR FALSCH, und sie hat etwas gekostet: Vom 04. bis zum
+    #    09.12.2026 war das veroeffentlichte Paket nicht mehr installierbar (phpmailer ^6.10,
+    #    dessen ganze Reihe Advisories trug; Composer >= 2.9 laedt solche Fassungen bei der
+    #    Auflösung nicht). Vier rote Zeitplan-Laeufe meldeten in dieser Zeit den Lock — und
+    #    kein einziger, dass das Produkt nicht mehr auslieferbar ist, weil dieser Job
+    #    uebersprungen wurde. Gesehen hat es erst PR #134 am 09.12.
+    #
+    #    Der Job gehoert in den Zeitplan, weil sein Ergebnis zu den DREIEN gehoert, die sich
+    #    ohne Commit aendern koennen (siehe den Kommentar am `schedule`-Auslöser oben): Das
+    #    veroeffentlichte Paket ist eine aeussere Quelle wie die Advisory-Datenbank. Dass er
+    #    teurer ist als die anderen beiden (rund 70 Sekunden statt 15, plus Datenbank), ist
+    #    der Preis — gemessen an fuenf Tagen Blindflug ist er klein.
+    #
+    #    WAS DAS NICHT ENTSCHEIDET: ob dieser Check in der Pflichtliste eines Pull Requests
+    #    stehen soll. Das ist die Frage von 000-000-0117 und wird dort beantwortet.
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     container: php:8.3-cli
     # DAS GATE AUS 011-002-0004. Es baut ein Projekt in einem frischen Verzeichnis AUSSERHALB
@@ -350,3 +391,50 @@ jobs:
         run: |
           echo "Die Testsuite ist rot — siehe den Schritt 'Testsuiten'." >&2
           exit 1
+
+  # ── Meldung: ein roter Zeitplan-Lauf muss jemanden erreichen ──────────────────────────
+
+  melden:
+    name: "melden: Zeitplan-Lauf"
+    # NUR im Zeitplan-Lauf — bei Push und Pull Request sieht ein Mensch das Ergebnis ohnehin,
+    # dort waere ein Issue Laerm. `always()`, weil der Job in BEIDE Richtungen arbeitet: rot
+    # meldet, gruen raeumt die Meldung wieder weg. Ohne `always()` liefe er nach einem roten
+    # `needs` gar nicht erst an — also genau dann nicht, wenn er gebraucht wird.
+    #
+    # `workflow_dispatch` ist ABSICHTLICH mit drin, nicht als Testrest: Ein Meldeweg, der
+    # zum ersten Mal im Ernstfall laeuft, ist keiner. So laesst er sich von Hand anstossen,
+    # ohne auf 06:00 UTC und einen echten Befund zu warten — und derselbe Lauf raeumt bei
+    # gruen auch wieder auf.
+    if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    # Genau die drei Checks, die im Zeitplan laufen. Die uebrigen fuenf sind dort
+    # uebersprungen; sie hier aufzufuehren hiesse, auf ein Ergebnis zu warten, das
+    # `skipped` lautet.
+    needs: [check-lock-format, check-audit, bezugsweg]
+    runs-on: ubuntu-latest
+    # Der einzige `permissions`-Block dieser Datei, und er ist so eng wie moeglich: Sobald
+    # einer gesetzt ist, gilt fuer JEDEN anderen Berechtigungsbereich dieses Jobs `none` —
+    # also kein Schreiben an Inhalten, Pull Requests oder Actions. Die uebrigen Jobs bleiben
+    # beim Vorgabe-Token des Repositories.
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Vorfall eroeffnen, fortschreiben oder schliessen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Ein einziges `failure()` genuegt hier nicht: Der Job soll auch dann melden, wenn
+          # ein Check abgebrochen wurde (`cancelled`) — ein Gate, das nicht zu Ende lief, hat
+          # nichts zugesichert. `skipped` zaehlt ausdruecklich NICHT als rot.
+          ERGEBNIS: >-
+            ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+                && 'rot' || 'gruen' }}
+          # KLAMMERSCHREIBWEISE, NICHT PUNKT: In einem Actions-Ausdruck ist `-` der
+          # Subtraktionsoperator, also waere `needs.check-lock-format.result` der Versuch,
+          # `lock` und `format` voneinander abzuziehen — das ergibt leise einen leeren Wert
+          # statt eines Fehlers. Job-IDs mit Bindestrich muessen so adressiert werden.
+          BEFUND: >-
+            Ergebnisse: `check: Lock-Format` ${{ needs['check-lock-format'].result }} ·
+            `check: composer audit` ${{ needs['check-audit'].result }} ·
+            `check: Bezugsweg von aussen` ${{ needs.bezugsweg.result }}
+          LAUF_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: sh tools/ci/zeitplan-melden.sh
