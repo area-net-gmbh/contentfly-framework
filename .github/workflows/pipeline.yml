@@ -51,6 +51,23 @@ on:
   push:
     branches: [master]
   pull_request:
+  # DER MERGE-KANDIDAT, NICHT DER BRANCH (000-000-0112, ADR 0001).
+  #
+  # GitHub behandelt ein gruenes Haekchen als unbegrenzt gueltig. Fuer die fuenf Checks, die
+  # reine Funktionen des Baums sind, stimmt das. Fuer die drei gegen eine aeussere Quelle
+  # nicht — und am 2026-11-06 wurde PR #120 deshalb auf Ergebnissen vom 02.11. gemergt,
+  # obwohl seit dem 04.11. zehn symfony-Advisories offen waren.
+  #
+  # Die Merge Queue baut aus Branch und aktuellem master einen Kandidaten und faehrt die
+  # erforderlichen Checks darauf NOCH EINMAL, im Moment des Mergens. Damit liest
+  # `composer audit` die Advisory-Datenbank zum Merge-Zeitpunkt; Veraltung ist strukturell
+  # ausgeschlossen statt unwahrscheinlich gemacht.
+  #
+  # REIHENFOLGE BEIM EINSCHALTEN, und sie ist nicht beliebig: Dieser Auslöser muss auf
+  # master liegen, BEVOR die Regel `merge_queue` im Ruleset master-schutz gesetzt wird.
+  # Andersherum landet jeder Pull Request in einer Warteschlange, deren erforderliche Checks
+  # nie berichten — auch der Pull Request, der diesen Auslöser nachliefern wuerde.
+  merge_group:
   workflow_dispatch:
   # TAEGLICH UM 06:00 UTC — FUER DIE DREI CHECKS GEGEN EINE AEUSSERE QUELLE (000-000-0055,
   # Umfang und Meldung mit 000-000-0112).
