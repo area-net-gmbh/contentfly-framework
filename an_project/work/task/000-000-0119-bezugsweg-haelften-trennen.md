@@ -1,7 +1,7 @@
 ---
 id: 000-000-0119
 title: Der Bezugsweg-Check soll seine beiden Hälften trennen — ein kaputtes Skeleton blockiert, ein unauflösbares Release meldet sich
-status: review
+status: done
 depends_on: [000-000-0117]
 ---
 
