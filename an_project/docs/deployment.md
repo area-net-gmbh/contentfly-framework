@@ -134,12 +134,14 @@ Gates*, Abschnitt *Das Sicherheits-Gate läuft auch ohne Commit*.
 | Job | Stage | Was er tut |
 |---|---|---|
 | `check-template-config` | — | Verhindert, dass eine installierte `custom/config.php` in die Historie gerät |
+| `check-lock-format` | — | Prüft, ob `composer.lock` von einer zu alten Composer-Version zurückgestuft wurde — **blockierend seit `000-000-0106`** |
 | `check-audit` | — | `composer audit --locked` gegen die Ausnahmeliste — **blockierend** |
 | `check-phpstan` | — | Statische Analyse gegen die Ausnahmeliste — **blockierend seit `009-003-0003`** |
 | `bezugsweg` | — | Setzt ein Projekt ausserhalb des Repos auf und bezieht das Paket von aussen — **blockierend seit `011-002-0004`** |
 | `test (8.3)` | Matrix | Beide Testsuiten gegen eine frisch installierte Instanz — **pflicht** |
 | `test (8.4)` | Matrix | Derselbe Lauf auf PHP 8.4 — **blockierend seit `010-003-0003`** |
 | `test (8.5)` | Matrix | Derselbe Lauf auf der Zielplattform PHP 8.5 — **blockierend seit `000-000-0096`** |
+| `melden` | — | Macht aus einem roten Zeitplan-Lauf ein Issue und schliesst es wieder — **kein Check**, siehe *Ein roter Zeitplan-Lauf meldet sich* |
 
 **Der erste Lauf auf GitHub Actions war grün am 2026-09-17** — nach drei Anläufen, die zwei
 echte Befunde zutage gefördert haben; beide stehen in `011-002-0002`.
@@ -169,7 +171,10 @@ Manifest `^8.3` zusagt.
   nicht ins Repo.
 - **`master` ist geschützt** — seit 2026-09-18, über das Ruleset `master-schutz`
   (`000-000-0051`; hier stand bis dahin fälschlich der 17.09.). Ein direkter Push wird
-  abgelehnt; alle sechs Jobs dieser Tabelle sind **erforderliche Checks**, und die Regel gilt
+  abgelehnt; **acht Checks** sind erforderlich — die sieben prüfenden Jobs dieser Tabelle, wobei
+  `test` als Matrix über drei PHP-Versionen drei Checks beiträgt und `melden` keiner ist. (Hier
+  stand bis `000-000-0112` „alle sechs Jobs dieser Tabelle"; die Zahl war schon vor
+  `000-000-0106` falsch und die Tabelle führte `check-lock-format` gar nicht.) Die Regel gilt
   auch für Administratoren. Das ist die Voraussetzung, unter der die Pipeline überhaupt etwas
   zusichert: Vorher war sie eine Konvention, an der ein `git push origin master` vorbeischrieb.
   Die Einzelheiten und der Umgang mit `/done` stehen in `an_project/docs/git.md`, Abschnitt
@@ -454,14 +459,54 @@ einzeln eingelöst, nicht gesammelt umgeschaltet:
 
 ### Das Sicherheits-Gate läuft auch ohne Commit
 
-**Seit `000-000-0055` täglich um 06:00 UTC** (`schedule: cron` in `pipeline.yml`). Nur
-`check-audit` — die anderen fünf Jobs tragen `if: github.event_name != 'schedule'`.
+**Seit `000-000-0055` täglich um 06:00 UTC** (`schedule: cron` in `pipeline.yml`). **Seit
+`000-000-0112` laufen dort drei Checks statt einem:** `check: composer audit`,
+`check: Lock-Format` und `check: Bezugsweg von aussen`. Übersprungen bleiben
+`check-template-config`, `check-phpstan` und `test` (`if: github.event_name != 'schedule'`) —
+als *Checks* gezählt fünf von acht.
 
 **Der Grund ist der Unterschied zwischen den beiden Seiten einer Audit-Prüfung:** Der Lock
 ändert sich nur durch einen Commit, die Advisory-Datenbank, gegen die er geprüft wird, ändert
 sich täglich. Ein Auslöser am Commit deckt deshalb genau den Fall nicht ab, der am
 wahrscheinlichsten ist — eine Lücke, die in einem Paket veröffentlicht wird, an dem niemand
 arbeitet.
+
+**Derselbe Gedanke trägt für zwei weitere Checks, und das stand hier bis `000-000-0112`
+falsch.** Hier hiess es, im Zeitplan gehe es „nur um den Lock", und `check: Bezugsweg von
+aussen` war ausgenommen. Die Folge war messbar: Vom 04. bis zum 09.12.2026 war das
+**veröffentlichte** Paket nicht mehr installierbar, vier rote Zeitplan-Läufe meldeten in dieser
+Zeit den Lock, und **kein einziger, dass das Produkt nicht mehr auslieferbar ist**. Gesehen hat
+es erst PR #134. Die Abgrenzung, welche Checks überhaupt verfallen können, steht in
+`an_project/docs/git.md`, Abschnitt *Frische Ergebnisse*.
+
+### Ein roter Zeitplan-Lauf meldet sich
+
+**Seit `000-000-0112`**, Job `melden` in `pipeline.yml`, Logik in
+`tools/ci/zeitplan-melden.sh`.
+
+**Warum es ihn gibt.** Der Zeitplan-Lauf hat zweimal genau getan, wofür er gebaut wurde, und
+beide Male hat es niemanden erreicht: sechs rote Läufe vom 05.–10.11.2026 (gefunden am 11.11.
+von Hand, bei der Vorbereitung eines unverwandten Releases — und dazwischen wurde PR #120
+gemergt) und vier vom 05.–08.12.2026 (aufgegriffen am 09.12., wieder von Hand). GitHub schickt
+bei einem fehlgeschlagenen Zeitplan-Lauf zwar eine E-Mail, aber nur an das Konto, das die
+Workflow-Datei zuletzt geändert hat — nicht konfigurierbar, für das Team nicht sichtbar, und
+gemessen am Ergebnis zweimal nicht angekommen.
+
+**Was er tut.** Ein roter Lauf öffnet **ein** Issue mit der Markierung `zeitplan-rot`; jeder
+weitere rote Lauf hängt einen Kommentar an, statt ein zweites Issue zu öffnen. Ein grüner Lauf
+kommentiert und **schliesst** es. Offen heisst damit „noch rot", und genau das ist die Regel aus
+`git.md`: Solange ein solches Issue offen ist, wird nicht gemergt.
+
+**Warum ein Issue und keine E-Mail:** kein Secret, kein externer Dienst, keine Adressliste, die
+veraltet — und ein Zustand. Zehn Mails sagen nicht, ob das Problem noch besteht; ein offenes
+Issue schon.
+
+**Warum ein Issue und nicht zehn:** Eine Liste unbearbeiteter Bot-Issues ist schlimmer als
+keine, sie trainiert das Wegklicken. Dieselbe Überlegung, aus der `.github/dependabot.yml` seine
+Pull Requests gruppiert.
+
+`workflow_dispatch` löst den Job ebenfalls aus — absichtlich: Ein Meldeweg, der zum ersten Mal
+im Ernstfall läuft, ist keiner.
 
 **Dazu, aus derselben Entscheidung:** Dependabot (`.github/dependabot.yml`, wöchentlich und
 gruppiert, für Composer **und** GitHub Actions) und `SECURITY.md`.
@@ -473,9 +518,41 @@ gruppiert, für Composer **und** GitHub Actions) und `SECURITY.md`.
 > Testjobs laufen. **`PAKET_REPO_DEPLOY_KEY` ausdrücklich nicht:** Der Job `bezugsweg` wird bei
 > Dependabot stattdessen übersprungen — er bezieht das *veröffentlichte* Paket und wird von
 > einem Bump im lokalen Lock gar nicht berührt. Gefunden an PR `#13` am 2026-09-17, der daran
-> scheiterte. Die beiden Wege ergänzen
-sich statt sich zu ersetzen — Dependabot benachrichtigt passiv aus GitHubs Datenbank,
-`composer audit` prüft aktiv gegen die von FriendsOfPHP, die im PHP-Umfeld oft früher dran ist.
+> scheiterte.
+
+#### Der passive Weg ist für dieses Projekt kein Netz — gemessen, nicht vermutet
+
+**Hier stand bis `000-000-0112`:** „Die beiden Wege ergänzen sich statt sich zu ersetzen —
+Dependabot benachrichtigt passiv aus GitHubs Datenbank, `composer audit` prüft aktiv gegen die
+von FriendsOfPHP, die im PHP-Umfeld oft früher dran ist." **Das ist zu freundlich formuliert.**
+
+Erhoben am 2026-12-17 über die GitHub-API:
+
+| Gemessen | Ergebnis |
+|---|---|
+| Dependabot-Alerts, **alle** Zustände (`open`, `fixed`, `dismissed`, `auto_dismissed`) | **0** — für dieses Repository hat Dependabot **noch nie** einen Alert erhoben |
+| `vulnerability-alerts` | aktiviert (HTTP 204) |
+| `security_and_analysis.dependabot_security_updates` | `enabled` |
+| `automated-security-fixes` | `{"enabled":true,"paused":false}` |
+| Dependency Graph | 106 Pakete, davon **43 `symfony/*`** mit konkreter Lock-Version (`pkg:composer/symfony/http-foundation@7.4.27`) |
+
+**Es ist also nichts falsch eingestellt.** Die Ursache sind zwei verschiedene Datenbanken:
+`composer audit` liest die Advisories von **Packagist** (die Symfony selbst beliefert),
+Dependabot-Alerts lesen die **GitHub Advisory Database** (GHSA). Stichprobe über vier CVEs aus
+zwei Runden — `CVE-2026-133753`, `CVE-2026-134790` (04.11.) sowie `CVE-2026-149603`,
+`CVE-2026-149632` (16.12.): **keines ist in GHSA**. Gegenprobe mit alten Kennungen
+(`CVE-2020-5275`, `CVE-2024-50342`, `CVE-2017-16652`) liefert jeweils ein `reviewed` GHSA —
+die Abfrage stimmt also. Der jüngste GHSA-Eintrag zu `symfony/http-foundation` stammt vom
+**2026-10-27**.
+
+**Folge für dieses Projekt:** Der „zweites Netz"-Gedanke aus `000-000-0055` trägt für
+`symfony/*` nicht. Für die drei Runden vom 04.11., 04.12. und 16.12.2026 hätte Dependabot
+strukturell keinen Security-PR öffnen können. **`composer audit` ist nicht die schnellere
+Quelle, sondern die einzige** — und damit hängt an seiner Frische und an seinem Meldeweg mehr,
+als die alte Formulierung vermuten liess. Genau deshalb gibt es `000-000-0112`.
+
+Dependabot bleibt trotzdem eingeschaltet: Für Pakete, deren Advisories es nach GHSA schaffen,
+kostet der zweite Weg nichts und meldet er früher.
 
 Alle vier laufen mit demselben Aufruf lokal in Docker. Eine Pipeline-Definition, deren Schritte
 man nur in der Pipeline ausprobieren kann, ist beim Suchen eines Fehlers nutzlos.

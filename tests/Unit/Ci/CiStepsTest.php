@@ -116,6 +116,14 @@ class CiStepsTest extends TestCase
                 .'the last lines of this file. Exactly that was `2>/dev/null` before.',
             ),
         ),
+        'zeitplan-melden.sh' => array(
+            array(
+                'command -v gh >/dev/null 2>&1',
+                'A query, not work: it determines WHETHER gh exists. Its failure is the result '
+                .'and is handled in the same statement with its own message naming the install '
+                .'command. The same shape as the composer query in audit.sh.',
+            ),
+        ),
     );
 
     /**

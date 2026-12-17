@@ -37,7 +37,7 @@ pull request"* und *„6 of 6 required status checks are expected"*.
 | Gilt für Administratoren | **ja** — die *Bypass list* des Rulesets ist leer |
 | Force-Push und Löschen | **verboten** |
 | Merge-Methode | **nur Merge** — Squash und Rebase sind abgeschaltet. Ein Merge-Commit hält einen Task als eine revertierbare Einheit zusammen, und eine Story behält ihre Commits je Task. |
-| „Require branches to be up to date" | **aus** — sonst müsste jeder Branch vor dem Merge neu auf `master` gesetzt werden, auch wenn sich nichts überschneidet. Die Checks laufen ohnehin gegen den Merge-Stand. |
+| „Require branches to be up to date" | **aus** — sonst müsste jeder Branch vor dem Merge neu auf `master` gesetzt werden, auch wenn sich nichts überschneidet. Für die fünf Checks, die reine Funktionen des Baums sind, trägt das; für die drei gegen eine äussere Quelle trägt es **nicht**, und dieser Schalter wäre dort auch nicht die Abhilfe — siehe *Frische Ergebnisse* unten. |
 | Wo eingestellt | *Settings → Rulesets* — **nicht** unter *Branches*; zwei Regelwerke nebeneinander widersprechen sich irgendwann |
 
 **Warum alle sechs und nicht nur die drei schnellen:** Die beiden teuersten Jobs sind genau die,
@@ -46,6 +46,39 @@ wegzulassen hätte den Schutz auf das reduziert, was ohnehin jeder lokal sieht.
 
 **Die Freigabe-Frage bleibt offen, nicht beantwortet für immer.** Sie wird nachgezogen, sobald
 mehr als eine Person committet — dann ist sie wirksam statt blockierend.
+
+### Frische Ergebnisse — fünf Checks prüfen den Baum, drei prüfen gegen die Aussenwelt
+
+**Festgehalten mit `000-000-0112`.** Die acht erforderlichen Checks sind nicht gleichartig, und
+der Unterschied entscheidet, wie lange ein grünes Häkchen überhaupt etwas wert ist:
+
+| Gruppe | Checks | Ergebnis ist eine Funktion von | Verfällt ein grünes Häkchen? |
+|---|---|---|---|
+| **Baum** | `check: Vorlagen-Konfiguration`, `check: PHPStan`, `test: PHP 8.3`, `test: PHP 8.4`, `test: PHP 8.5` | nur dem Code | **nein** — ohne Commit ändert sich nichts |
+| **Baum × Aussenwelt** | `check: composer audit` (Advisory-Datenbank), `check: Lock-Format` (Composer-Fassungen), `check: Bezugsweg von aussen` (das veröffentlichte Paket) | Code **und** Zeitpunkt | **ja** — ohne jeden Commit |
+
+**Der Vorfall, an dem das aufgefallen ist.** PR #120 (Dependabot) lief am **2026-11-02** grün,
+die zehn `symfony/*`-Advisories kamen am **04.11.**, und der PR wurde am **06.11. gemergt — auf
+den Ergebnissen vom 02.11.** GitHub hat ein vier Tage altes Häkchen als Freigabe akzeptiert.
+Sechs Zeitplan-Läufe hatten in derselben Zeit täglich gemeldet, dass der Lock verwundbar ist.
+
+**Warum „Require branches to be up to date" das nicht gewesen wäre.** Naheliegend, und
+nachgemessen falsch: Zwischen dem 01.11. und dem Merge von #120 hat `master` **keinen einzigen
+Commit** bekommen — der einzige Eintrag in diesem Fenster ist der Merge-Commit von #120 selbst
+(`8ed4a1f9`, 06.11. 14:35). Der Branch war also die ganze Zeit „up to date"; der Schalter hätte
+keinen neuen Lauf erzwungen und das Häkchen vom 02.11. hätte unverändert gezählt. **Er behebt
+Veraltung gegenüber `master`, nicht Veraltung gegenüber der Aussenwelt** — und das war hier der
+Defekt. Deshalb bleibt er aus, aber mit dieser Begründung statt der alten.
+
+**Was stattdessen trägt:** das Gate muss **unmittelbar vor dem Merge erneut laufen**. Die
+Entscheidung dazu und die verworfenen Alternativen stehen in
+`an_project/docs/adr/0001-frische-ergebnisse-fuer-aeussere-gates.md`.
+
+**Und bis dahin die Regel, die kein Schalter ersetzt:** Solange ein Vorfall-Issue mit der
+Markierung `zeitplan-rot` offen ist, wird nicht gemergt. Der Meldeweg dafür ist der Job
+`melden` in `pipeline.yml` (`tools/ci/zeitplan-melden.sh`) — ebenfalls `000-000-0112`, weil
+sechs rote Läufe im November und vier im Dezember beide Male nur durch Zufall oder von Hand
+gefunden wurden.
 
 ### `check: Lock-Format` — der achte erforderliche Check
 
