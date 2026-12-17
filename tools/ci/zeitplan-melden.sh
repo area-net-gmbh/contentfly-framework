@@ -111,8 +111,7 @@ if [ "$ERGEBNIS" = "gruen" ]; then
 
 Dieses Issue wird damit geschlossen. Eine neue Runde roter Läufe öffnet ein neues."
 
-    gh issue close "$VORFALL" --repo "$GITHUB_REPOSITORY" \
-        --comment "" >/dev/null 2>&1 || gh issue close "$VORFALL" --repo "$GITHUB_REPOSITORY"
+    gh issue close "$VORFALL" --repo "$GITHUB_REPOSITORY"
 
     echo "✓ Vorfall #$VORFALL geschlossen — Zeitplan-Lauf wieder gruen."
     exit 0
@@ -132,13 +131,25 @@ Lauf: $LAUF_URL"
     exit 0
 fi
 
-# Das Label muss es geben, sonst weist `gh issue create` den Aufruf ab. Einmal anlegen,
-# danach ist der Aufruf wirkungslos — deshalb der Fehlerschlucker nur hier.
-gh label create "$MARKIERUNG" \
+# Das Label muss es geben, sonst weist `gh issue create` den Aufruf ab.
+#
+# NACHSEHEN STATT ANLEGEN UND DEN FEHLER SCHLUCKEN: Der naheliegende Einzeiler waere
+# `gh label create … || true`. Der verschluckt aber nicht nur das erwartete „already
+# exists", sondern auch jeden anderen Grund, aus dem das Anlegen scheitert — fehlende
+# Berechtigung zum Beispiel. Dann faellt erst `gh issue create` um, und die Meldung zeigt
+# auf die falsche Stelle. Das ist genau der Befund aus 000-000-0029, eine Ebene kleiner.
+LABEL_VORHANDEN=$(gh label list \
     --repo "$GITHUB_REPOSITORY" \
-    --color B60205 \
-    --description "Ein geplanter Pipeline-Lauf ist rot (000-000-0112)" \
-    >/dev/null 2>&1 || true
+    --limit 200 \
+    --json name \
+    --jq "[.[] | select(.name == \"$MARKIERUNG\")] | length")
+
+if [ "$LABEL_VORHANDEN" = "0" ]; then
+    gh label create "$MARKIERUNG" \
+        --repo "$GITHUB_REPOSITORY" \
+        --color B60205 \
+        --description "Ein geplanter Pipeline-Lauf ist rot (000-000-0112)"
+fi
 
 gh issue create \
     --repo "$GITHUB_REPOSITORY" \

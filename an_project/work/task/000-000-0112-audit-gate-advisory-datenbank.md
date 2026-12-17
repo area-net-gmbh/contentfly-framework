@@ -81,7 +81,7 @@ dieser Check erforderlich ist, am veröffentlichten Artefakt hängt und damit de
 erhebt und **wen** sein rotes Ergebnis erreicht.
 
 ## Acceptance criteria
-- [ ] **Der Zeitplan-Lauf meldet sich.** Ein fehlgeschlagener geplanter Lauf erzeugt eine Benachrichtigung, die tatsächlich ankommt — nachgewiesen an einem absichtlich rot gemachten Lauf, nicht an der Konfiguration.
+- [x] **Der Zeitplan-Lauf meldet sich.** Ein fehlgeschlagener geplanter Lauf erzeugt eine Benachrichtigung, die tatsächlich ankommt — nachgewiesen an einem absichtlich rot gemachten Lauf, nicht an der Konfiguration.
 - [ ] **Frische Ergebnisse für das Audit-Gate.** `check: composer audit` kann einen Merge nicht mehr mit veralteten Ergebnissen freigeben. Entweder läuft das Gate unmittelbar vor dem Merge erneut, oder sein Ergebnis bekommt eine Höchstdauer, oder *„Require branches to be up to date"* wird eingeschaltet — die Wahl ist zu begründen, nicht nur zu treffen.
 - [x] Falls *„Require branches to be up to date"* eingeschaltet wird: Die Begründung in `an_project/docs/git.md` wird ersetzt, nicht ergänzt — der Satz „Die Checks laufen ohnehin gegen den Merge-Stand" ist für dieses eine Gate widerlegt und darf nicht stehenbleiben.
 - [x] `an_project/docs/git.md` und `deployment.md` halten den Unterschied fest: sieben Checks prüfen den Baum, einer prüft den Baum **gegen eine veränderliche äussere Quelle**. Nur beim letzten verfällt ein grünes Ergebnis.
@@ -171,3 +171,54 @@ dazu der neu angelegte ADR-Index in `architecture.md`.
 **Der Status bleibt `in-progress`, nicht `review`.** Drei offene Kriterien sind kein
 Abschluss, und ein Task, der mit halber Zusicherung geschlossen wird, ist genau der Fehler,
 gegen den dieser Task geschrieben ist.
+
+
+## Nachtrag (2026-12-17) — Kriterium 1 ist belegt, und der Guard hat einen echten Fehler gefunden
+
+**Der Nachweis liegt an zwei echten Läufen vor, nicht an der Konfiguration.** Ein Zeitplan-Lauf
+lässt sich nicht von Hand auslösen und `workflow_dispatch` wirkt erst vom Default-Branch —
+deshalb lief der Nachweis über einen **Wegwerf-Branch mit Draft-PR #140**, in dem `melden` auch
+im `pull_request` läuft und `ERGEBNIS` festgenagelt ist. Der Branch ist gelöscht, der PR
+geschlossen, **nichts davon ist gemergt**.
+
+| Lauf | Pfad | Ergebnis |
+|---|---|---|
+| `50002543604` | rot | Job `melden` **grün**, Issue **#141 angelegt** |
+| `50003556633` | grün | Job `melden` **grün**, Issue **#141 kommentiert und geschlossen** (07:46:42Z) |
+
+Damit sind **beide Richtungen** belegt: Die Meldung entsteht, und sie räumt sich selbst weg.
+
+### Der Guard hat etwas gefunden, das ich übersehen hatte
+
+Derselbe Lauf war an den drei `test:`-Jobs rot — **1218 Tests, 1 Failure**:
+`Tests\Unit\Ci\CiStepsTest::testNoStepStaysSilentBypassingTheFunction`. **Die Ursache war
+nicht die Probe, sondern das neue Skript**, und der Befund hätte den Task-Branch genauso
+getroffen: `tools/ci/zeitplan-melden.sh` unterdrückte an drei Stellen Ausgabe, ohne durch
+`tools/ci/schritt.sh` zu laufen — genau der Befund aus `000-000-0029` („im Fehlerfall stirbt
+der Schritt lautlos").
+
+**Behoben, und zwei der drei Stellen brauchten die Unterdrückung gar nicht:**
+
+- `gh issue close … --comment "" >/dev/null 2>&1 || gh issue close …` — der Fallback war
+  überflüssig. Jetzt ein einziger Aufruf ohne Umleitung.
+- `gh label create … >/dev/null 2>&1 || true` — **ersetzt durch eine Abfrage vorher**. Der
+  Einzeiler verschluckte nicht nur das erwartete „already exists", sondern jeden anderen Grund,
+  etwa eine fehlende Berechtigung; dann wäre erst `gh issue create` umgefallen und die Meldung
+  hätte auf die falsche Stelle gezeigt. Derselbe Befund eine Ebene kleiner.
+- `command -v gh >/dev/null 2>&1` — bleibt, als **begründete Ausnahme** in `CiStepsTest`. Es ist
+  eine Abfrage, kein Arbeitsschritt: Der Fehlschlag *ist* das Ergebnis und wird in derselben
+  Anweisung mit eigener Meldung behandelt. Dieselbe Gestalt wie die Composer-Abfrage in
+  `audit.sh`, und die Ausnahmeliste prüft sich selbst (`testEveryExceptionIsStillNeeded`).
+
+**Gemessen danach:** `CiStepsTest` **OK (4 Tests, 12 Assertions)**, Unit-Suite
+**OK (507 Tests, 1659 Assertions)** — identisch mit dem bekannten Stand —, `actionlint`
+**Exit 0, null Befunde**. Die Integrationssuite ist von den geänderten Dateien nicht erreichbar;
+verbindlich wird sie im PR-Lauf.
+
+**Dazu der `merge_group`-Auslöser** (Commit `ceda5846`), die Code-Hälfte von ADR 0001. Die
+Reihenfolge ist Teil der Änderung und nicht beliebig: Der Auslöser muss **auf `master` liegen,
+bevor** die Regel `merge_queue` im Ruleset gesetzt wird — andersherum landet jeder Pull Request
+in einer Warteschlange, deren erforderliche Checks nie berichten, auch der, der den Auslöser
+nachliefern würde.
+
+**Es bleiben zwei Kriterien offen (2 und 5), beide hinter dem Merge dieses Pull Requests.**
