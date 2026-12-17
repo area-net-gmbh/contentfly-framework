@@ -81,8 +81,14 @@ und der Vorher/Nachher-Stand des Rulesets stehen in
 
 **Was das im Alltag heisst:** Ein Merge läuft nicht mehr sofort durch. Der Pull Request wird in
 die Queue gestellt, der Kandidat wird gebaut, und erst mit seinen grünen Checks wird gemergt —
-beim längsten Job gemessen rund vier Minuten (`test: PHP 8.4`, 4m04s in PR #142). Wer vorher
-„Merge" gedrückt und das Ergebnis gesehen hat, drückt jetzt „Merge when ready".
+am ersten Kandidaten-Lauf gemessen **4m52s** (PR #143, Lauf `50009950135`, 08:25:45 → 08:30:37
+UTC; Merge um 08:30:50). Wer vorher „Merge" gedrückt und das Ergebnis gesehen hat, drückt jetzt
+„Merge when ready".
+
+**Und der Beleg, dass das keine Kosmetik ist:** Der Merge-Commit von PR #143
+(`04d76027e0a39523a4a20c8eb3919076847a75e3`) **ist** der Kandidaten-Ref, auf dem die acht Checks
+gelaufen sind. Gemergt wird der Kandidat, nicht der Branch — der geprüfte Stand und der Stand auf
+`master` sind bitgenau derselbe.
 
 **Und daneben die Regel, die kein Schalter ersetzt** — die Queue schützt den Merge, nicht die Tage dazwischen: Solange ein Vorfall-Issue mit der
 Markierung `zeitplan-rot` offen ist, wird nicht gemergt. Der Meldeweg dafür ist der Job
