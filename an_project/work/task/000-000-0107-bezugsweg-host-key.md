@@ -77,6 +77,43 @@ Paket-Repository öffentlich ist und der Lauf **ohne Zugang** funktioniert — d
 HTTPS. Wenn im Job trotzdem SSH benutzt wird, kommt das von woanders (Composer-Konfiguration,
 `insteadOf`, der Lock). Das zu klären ist wertvoller als einen Host-Key nachzulegen.
 
+### Nachtrag 2026-12-17 — vierte Fälligkeit, und sie trifft jetzt die Merge Queue
+
+**Derselbe Fehlschlag, zum vierten Mal — erstmals auf einem Merge-Kandidaten.** Der Lauf
+`50030414606` gehörte zu PR #145 (`000-000-0117`, drei Markdown-Dateien und ein Kommentar),
+Kandidaten-Ref `gh-readonly-queue/master/pr-145-2b087a06`. Sieben Jobs grün, nur dieser rot:
+
+```
+→ composer install gegen https://github.com/area-net-gmbh/contentfly-framework-dist.git
+| Failed to clone the git@github.com:area-net-gmbh/contentfly-framework-dist.git repository
+| Host key verification failed.
+```
+
+**Der Wiederholungslauf `50032564387` lief auf demselben Kandidaten-Commit grün durch**, ohne eine
+Zeile Änderung — die dritte Wiederholung dieses Musters nach dem 2026-09-29 und dem 2026-11-27.
+
+**Was dieser Fall gegenüber den drei vorigen hinzufügt — und es ist der Grund, warum der Task
+dringender geworden ist:** Seit dem 2026-12-17 ist die **Merge Queue** an (`000-000-0112`,
+ADR 0001). In der Queue wird ein Pull Request bei einem roten Check nicht nur rot, er wird
+**aus der Warteschlange geworfen**. Die Begründung oben — ein erforderlicher Check, der grundlos
+rot wird, erzieht zum Re-Run — gilt damit verschärft: Die Reaktion ist nicht mehr ein
+`gh run rerun --failed`, sondern ein erneutes Einreihen samt frischem Kandidaten-Bau, rund
+fünf Minuten. Wer das dreimal getan hat, tut es beim vierten Mal auch, wenn der Befund echt ist.
+
+**Eine Spur zur offenen Frage „warum überhaupt SSH" — Vermutung, nicht Befund.** Composers
+VCS-Treiber fällt auf die SSH-Form zurück, wenn die GitHub-API-Abfrage zum Repository
+fehlschlägt. Unangemeldete Abfragen von Actions-Runnern laufen gegen ein Limit von **60 pro
+Stunde je IP**, und die Runner-IPs sind geteilt. Das passt zum Bild aller vier Fälle: derselbe
+Code, dieselbe HTTPS-URL, meist grün, gelegentlich rot, und der SSH-Fallback als Symptom statt
+als Ursache. **Aus dem Lauf-Log ist es nicht zu beweisen** — die API-Antwort steht dort nicht
+drin. Sie zu messen ist Teil des ersten Kriteriums; fällt die Messung anders aus, ersetzt der
+gemessene Grund diese Vermutung, statt neben ihr zu stehen.
+
+**Zur Herkunft dieses Nachtrags:** Der Befund wurde am 2026-12-17 zunächst als eigener Task
+`000-000-0120` angelegt — ohne den Backlog nach dem bestehenden Eintrag zu durchsuchen. Dieser
+Task hier deckt ihn seit dem 2026-09-29 ab und war bereits weiter. `000-000-0120` ist deshalb
+zurückgezogen; übernommen ist genau das, was oben steht.
+
 ## Acceptance criteria
 - [ ] Die Ursache ist benannt: **warum** der Klon über SSH lief, obwohl `PAKET_REPO_URL` HTTPS ist. Die Antwort steht im Skript oder im Job, wo sie beim nächsten Mal gefunden wird.
 - [ ] Der Fehlschlag kann nicht mehr aus diesem Grund auftreten — entweder weil der Weg nachweislich HTTPS ist, oder weil der Host-Key hinterlegt wird (`ssh-keyscan github.com >> ~/.ssh/known_hosts`), oder beides.
