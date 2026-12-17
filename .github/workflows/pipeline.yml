@@ -442,7 +442,7 @@ jobs:
           # Ein einziges `failure()` genuegt hier nicht: Der Job soll auch dann melden, wenn
           # ein Check abgebrochen wurde (`cancelled`) — ein Gate, das nicht zu Ende lief, hat
           # nichts zugesichert. `skipped` zaehlt ausdruecklich NICHT als rot.
-          ERGEBNIS: rot  # PROBE 000-000-0112 — absichtlich rot, ohne echten Befund
+          ERGEBNIS: gruen  # PROBE 000-000-0112 — jetzt der gruene Pfad
           # KLAMMERSCHREIBWEISE, NICHT PUNKT: In einem Actions-Ausdruck ist `-` der
           # Subtraktionsoperator, also waere `needs.check-lock-format.result` der Versuch,
           # `lock` und `format` voneinander abzuziehen — das ergibt leise einen leeren Wert
