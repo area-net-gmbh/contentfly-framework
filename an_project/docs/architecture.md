@@ -25,6 +25,7 @@ im jeweiligen ADR, nicht hier.
 | ADR | Entscheidung | Status |
 |---|---|---|
 | [0001](adr/0001-frische-ergebnisse-fuer-aeussere-gates.md) | Gates gegen eine äussere Quelle laufen unmittelbar vor dem Merge erneut | accepted |
+| [0002](adr/0002-bezugsweg-bleibt-pflichtcheck.md) | `check: Bezugsweg von aussen` bleibt Pflicht-Check eines Pull Requests | accepted |
 
 Die Abschnitte unter *Key decisions* sind die älteren, inline geführten Entscheidungen aus der
 Zeit vor den ADRs; sie bleiben, wo sie sind.

@@ -61,8 +61,10 @@ strukturell ausgeschlossen statt nur unwahrscheinlich gemacht.
 - **Negativ / in Kauf genommen:** `check: Bezugsweg von aussen` läuft damit auch im
   Merge-Kandidaten. Steht das veröffentlichte Paket gerade auf einem kaputten Stand, blockiert
   die Queue genau die Änderung, die ihn repariert — das ist die Zirkularität aus
-  `000-000-0117`, und sie wird durch diese Entscheidung **schärfer**, nicht milder. Ihre
-  Auflösung gehört dorthin.
+  `000-000-0117`, und sie wird durch diese Entscheidung **schärfer**, nicht milder.
+  **Beantwortet mit ADR 0002** (2026-12-17): Der Check bleibt erforderlich, weil er zur Hälfte das
+  Skeleton aus dem Baum prüft und diese Hälfte sonst ungeprüft bliebe; für die Blockade gibt es
+  den aufgeschriebenen Notausgang in `an_project/docs/git.md`.
 - **Geschaltet am 2026-12-17, 09:02 MEZ.** Die Regel `merge_queue` steht im Ruleset
   `master-schutz` (Id `23648309`) und ist über `GET /repos/.../rules/branches/master` als
   wirksam nachgewiesen. Parameter: `merge_method: MERGE` (passend zur Merge-Methode aus
