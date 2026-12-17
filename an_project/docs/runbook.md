@@ -43,17 +43,44 @@ dieses Entwicklungs-Repo benutzt:
     "name": "ihre-firma/ihr-projekt",
     "type": "project",
     "repositories": [
-        { "type": "vcs", "url": "https://github.com/area-net-gmbh/contentfly-framework-dist.git" }
+        { "type": "vcs", "url": "https://github.com/area-net-gmbh/contentfly-framework-dist.git", "no-api": true }
     ],
     "require": {
         "areanet/contentfly": "^2.0",
         "vlucas/phpdotenv": "^5.6"
+    },
+    "config": {
+        "github-protocols": ["https"]
     },
     "autoload": {
         "psr-4": { "Custom\\": "custom/", "Plugins\\": "plugins/" }
     }
 }
 ```
+
+> **`no-api` und `github-protocols` sind mit `000-000-0107` dazugekommen — lassen Sie beide
+> stehen.** Ohne sie fragt Composer zuerst die GitHub-REST-API nach den Metadaten des Pakets.
+> Ohne Token zählt GitHub das gegen **60 Anfragen pro Stunde und IP**; wird die Quote knapp,
+> antwortet die API mit `403`, und Composer weicht dann **fest verdrahtet auf SSH aus**:
+>
+> ```
+> Failed to clone the git@github.com:area-net-gmbh/contentfly-framework-dist.git repository
+> Host key verification failed.
+> ```
+>
+> Das sieht nach einem Schlüsselproblem aus und ist keines — das Repository ist öffentlich und
+> über HTTPS lesbar, Composer hat nur den falschen Weg genommen. Einen SSH-Schlüssel
+> brauchen Sie nicht und einen Host-Key hinterlegen hilft nicht: Dann geht die Host-Key-Prüfung
+> durch und der Klon scheitert eine Zeile später an `Permission denied (publickey)`.
+>
+> `"no-api": true` nimmt die API aus dem Weg — die Metadaten kommen aus einem Spiegel-Klon über
+> HTTPS (das Repository ist 1,4 MB gross). `"github-protocols": ["https"]` stellt sicher, dass
+> auch der Git-Treiber kein SSH mehr versucht; seine Voreinstellung ist `["https","ssh","git"]`.
+>
+> **Am Download ändert das nichts:** Im `composer.lock` steht weiterhin die `zipball`-URL, das
+> Paket kommt also nach wie vor als Zip. Deshalb ist `preferred-install: source` weiterhin
+> abwesend — siehe gleich darunter. Begründung und Alternativen:
+> `an_project/docs/adr/0003-bezugsweg-ohne-github-api.md`.
 
 > **`preferred-install: source` stand hier und ist mit `000-000-0087` entfallen.** Solange das
 > Paket-Repository privat war, brauchte es die Zeile: Composer bezieht ein Paket am liebsten als

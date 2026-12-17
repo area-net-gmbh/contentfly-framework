@@ -1,7 +1,7 @@
 ---
 id: 000-000-0107
 title: check Bezugsweg — Host-Key von github.com im Job hinterlegen statt darauf zu hoffen
-status: todo
+status: done
 depends_on: []
 ---
 
@@ -115,10 +115,36 @@ Task hier deckt ihn seit dem 2026-09-29 ab und war bereits weiter. `000-000-0120
 zurückgezogen; übernommen ist genau das, was oben steht.
 
 ## Acceptance criteria
-- [ ] Die Ursache ist benannt: **warum** der Klon über SSH lief, obwohl `PAKET_REPO_URL` HTTPS ist. Die Antwort steht im Skript oder im Job, wo sie beim nächsten Mal gefunden wird.
-- [ ] Der Fehlschlag kann nicht mehr aus diesem Grund auftreten — entweder weil der Weg nachweislich HTTPS ist, oder weil der Host-Key hinterlegt wird (`ssh-keyscan github.com >> ~/.ssh/known_hosts`), oder beides.
-- [ ] Wird ein Host-Key hinterlegt, ist er **verifiziert** und nicht blind übernommen: gegen die von GitHub veröffentlichten Fingerprints geprüft, mit Fundstelle. `StrictHostKeyChecking=no` ist keine Lösung — das schaltet die Prüfung ab, statt sie zu bestehen.
-- [ ] Die Änderung ist im Skript begründet, nicht nur im Job: `tools/ci/bezugsweg-pruefen.sh` erklärt seine Laufzeit selbst, so wie die übrigen Skripte unter `tools/ci/`.
+- [x] Die Ursache ist benannt: **warum** der Klon über SSH lief, obwohl `PAKET_REPO_URL` HTTPS ist. Die Antwort steht im Skript oder im Job, wo sie beim nächsten Mal gefunden wird.
+- [x] Der Fehlschlag kann nicht mehr aus diesem Grund auftreten — entweder weil der Weg nachweislich HTTPS ist, oder weil der Host-Key hinterlegt wird (`ssh-keyscan github.com >> ~/.ssh/known_hosts`), oder beides.
+- [~] Wird ein Host-Key hinterlegt, ist er **verifiziert** und nicht blind übernommen: gegen die von GitHub veröffentlichten Fingerprints geprüft, mit Fundstelle. `StrictHostKeyChecking=no` ist keine Lösung — das schaltet die Prüfung ab, statt sie zu bestehen.
+- [x] Die Änderung ist im Skript begründet, nicht nur im Job: `tools/ci/bezugsweg-pruefen.sh` erklärt seine Laufzeit selbst, so wie die übrigen Skripte unter `tools/ci/`.
+
+### Zum dritten Kriterium: `[~]` statt `[x]`
+
+**Es wurde kein Host-Key hinterlegt — weil einer nachweislich nicht hilft.** Das Kriterium ist
+bedingt formuliert („*wird* ein Host-Key hinterlegt"), und die Bedingung trat nicht ein. Seine
+Substanz — verifizieren statt blind übernehmen — wurde trotzdem eingelöst, und genau das hat die
+Ablehnung erst ermöglicht:
+
+Die drei Schlüssel aus `api.github.com/meta` ergeben die Fingerprints
+
+```
+SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU  (ED25519)
+SHA256:p2QAMXNIC1TJYWeIOttrVc98/R1BUFWu3/LiyKgUfQM  (ECDSA)
+SHA256:uNiVztksCsDhcc0u9e8BujQXVUpKZIDTMczCvj3tD2s  (RSA)
+```
+
+und alle drei stehen wörtlich auf
+`https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints`
+— zwei unabhängige Quellen, gegeneinander geprüft, nicht eine Quelle doppelt gelesen.
+
+**Mit genau diesen Schlüsseln in `known_hosts` gemessen:** Die Host-Key-Prüfung geht durch, und
+der Klon scheitert eine Zeile später an `git@github.com: Permission denied (publickey)`. Ein
+öffentliches Repository ist über SSH ohne Schlüssel trotzdem nicht lesbar. **Ein Host-Key tauscht
+die Fehlermeldung aus, nicht das Ergebnis** — der Vorschlag im Titel dieses Tasks hätte das Gate
+nicht grün gemacht, sondern nur anders rot. `StrictHostKeyChecking=no` kam nie in Frage und steht
+nirgends.
 
 ## Verification
 Der Job läuft in einem Pull Request grün — das allein beweist nichts, er lief vorher auch meistens

@@ -81,11 +81,14 @@ cat > "$PROJEKT/composer.json" <<JSON
     "type": "project",
     "license": "proprietary",
     "repositories": [
-        { "type": "vcs", "url": "$PAKET_REPO_URL" }
+        { "type": "vcs", "url": "$PAKET_REPO_URL", "no-api": true }
     ],
     "require": {
         "areanet/contentfly": "$CONSTRAINT",
         "vlucas/phpdotenv": "^5.6"
+    },
+    "config": {
+        "github-protocols": ["https"]
     },
     "autoload": {
         "psr-4": { "Custom\\\\": "custom/", "Plugins\\\\": "plugins/" }
@@ -93,6 +96,68 @@ cat > "$PROJEKT/composer.json" <<JSON
 }
 JSON
 
+# ── Warum "no-api" und "github-protocols" dort stehen (000-000-0107) ──────────────────
+#
+# WAS OHNE SIE PASSIERT, viermal belegt (2026-09-29, zweimal 2026-11-27, 2026-12-17):
+#
+#     Failed to clone the git@github.com:…-dist.git repository
+#     Host key verification failed.
+#
+# Ein SSH-Klon, obwohl PAKET_REPO_URL HTTPS ist und dieser Lauf keinen Schlüssel hat. Die
+# Ursache steht in Composer selbst, nicht in diesem Skript — nachgelesen in composer 2.10.3:
+#
+#   1. GitHubDriver::initialize() fragt die GitHub-REST-API nach den Metadaten
+#      (fetchRootIdentifier). Dieser Lauf hat KEIN Token, also zählt GitHub ihn gegen
+#      60 Anfragen pro Stunde und IP — und Actions-Runner teilen sich ihre IPs.
+#   2. Antwortet die API mit 401, 403 (Ratenlimit) oder 404, ruft GitHubDriver::getContents()
+#      attemptCloneFallback() auf (Zeilen 496, 526, 578).
+#   3. attemptCloneFallback() nimmt generateSshUrl() — fest verdrahtet, ohne Protokollwahl:
+#      "git@github.com:owner/repo.git" (Zeile 470).
+#   4. Ohne Schlüssel und ohne known_hosts endet das bei der Host-Key-Prüfung.
+#
+# WARUM EIN HINTERLEGTER HOST-KEY NICHT HILFT — der Vorschlag, unter dem dieser Task
+# ursprünglich stand. Gemessen mit den drei verifizierten Schlüsseln aus api.github.com/meta
+# in known_hosts: Die Host-Key-Prüfung geht durch, und der Klon scheitert eine Zeile später an
+#
+#     git@github.com: Permission denied (publickey).
+#
+# Ein ÖFFENTLICHES Repository ist über SSH ohne Schlüssel trotzdem nicht lesbar. Ein Host-Key
+# tauscht nur die Fehlermeldung aus, nicht das Ergebnis. Deshalb steht hier keiner.
+#
+# WAS STATTDESSEN TRÄGT, beide Zeilen und beide nötig:
+#
+#   "no-api": true                    GitHubDriver springt sofort auf setupGitDriver($this->url)
+#                                     und kehrt zurück (Zeile 82-85) — die API-Abfrage aus
+#                                     Schritt 1 findet gar nicht erst statt, also auch der
+#                                     Fallback aus Schritt 2 nicht.
+#   "github-protocols": ["https"]     Der Git-Treiber geht die Protokolle der Reihe nach durch
+#                                     (Util/Git.php Zeile 155-169). Steht "ssh" in der Liste —
+#                                     und die Voreinstellung ist ["https","ssh","git"] —, wird
+#                                     es nach einem HTTPS-Fehlschlag doch noch versucht.
+#
+# GEMESSEN im Container mit leerem known_hosts, am Repository-Namen ein Zeichen verdreht,
+# damit die API 404 antwortet (derselbe Fallback-Pfad wie beim Ratenlimit):
+#
+#   heute                                 "Failed to clone the git@github.com:…"
+#                                         "Host key verification failed."
+#   nur no-api                            "via https, ssh protocols" → Host key verification failed
+#   no-api + github-protocols:["https"]   "via https protocols, aborting." — kein ssh mehr
+#
+# WAS DAS KOSTET: Die METADATEN kommen jetzt aus einem Spiegel-Klon statt aus der API. Das
+# dist-Repository ist 1,4 MB gross, und der Klon liegt danach in ~/.composer/cache/vcs.
+#
+# WAS ES NICHT KOSTET — und das ist der Grund, warum 000-000-0087 unten unberührt bleibt:
+# "no-api" betrifft die Metadaten, "preferred-install" den DOWNLOAD. Zwei verschiedene Dinge.
+# Gemessen: Im Lock steht nach der Umstellung weiterhin
+#
+#     dist = https://api.github.com/repos/…/zipball/64644f06…
+#
+# Heruntergeladen wird also nach wie vor das Zip, nicht der Klon. "preferred-install: source"
+# ist weiterhin abwesend und weiterhin zu Recht abwesend; die Aussage unten gilt unverändert.
+# Und die Zusage "der Lauf braucht keinen Zugang" gilt erst recht — HTTPS ohne Token ist genau
+# das, und eine API-Quote hängt jetzt nicht mehr dazwischen.
+# Begründung und erwogene Alternativen: an_project/docs/adr/0003-bezugsweg-ohne-github-api.md
+#
 # ── preferred-install: source stand hier und ist entfallen (000-000-0087) ──────────────
 #
 # Composer bezieht ein Paket am liebsten als `dist`, also als Zip, und holt dieses Zip über
