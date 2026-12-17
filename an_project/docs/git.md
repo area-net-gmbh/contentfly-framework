@@ -234,6 +234,24 @@ Die Buchführung wird damit zum **letzten Commit auf dem Branch**, bevor der Pul
 wird. Sie hier aufzuschreiben ist der Punkt: Sonst macht sie jeder anders, und der Status im
 Backlog läuft der Historie hinterher.
 
+#### Der Auslöser sind die grünen Checks, nicht der Merge
+
+**Sobald die acht Pflicht-Checks grün sind, wird die Buchführung committet und gepusht — erst
+dann ist der Pull Request merge-reif.** Nicht auf den Merge warten: Danach ist der Branch weg,
+und die Buchführung braucht einen eigenen Branch und einen zweiten Pull Request.
+
+**Dreimal passiert, dreimal mit einem Nachtrags-PR bezahlt:** `000-000-0115` und `000-000-0116`
+zusammen mit #138, `000-000-0117` mit #148. `000-000-0118` ist der Gegenfall — dort lief die
+Buchführung als letzter Commit mit, und der Nachtrag entfiel.
+
+**Die andere Hälfte der Regel bleibt bestehen und widerspricht dem nicht:** committet wird
+bewusst **nach** der Messung, damit der Status ihr nicht vorausläuft. Grün ist der Auslöser,
+nicht die Eröffnung des Pull Requests. Der Buchführungs-Commit lässt die acht Checks ein zweites
+Mal laufen — das ist richtig so und seit der Merge Queue ohnehin der Normalfall (*Frische
+Ergebnisse* oben).
+
+Gemergt wird weiterhin von Hand; `master` ist geschützt.
+
 ### Bevor ein Branch gelöscht wird
 
 ```

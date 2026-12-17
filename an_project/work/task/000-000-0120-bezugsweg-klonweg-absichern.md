@@ -1,11 +1,43 @@
 ---
 id: 000-000-0120
-title: Der Bezugsweg-Check fällt bei einem API-Ausfall still auf SSH zurück und blockiert dann den Merge — der Klonweg ist abzusichern
-status: todo
+title: ZURÜCKGEZOGEN — Duplikat von 000-000-0107: Der Bezugsweg-Check fällt bei einem API-Ausfall still auf SSH zurück und blockiert dann den Merge
+status: done
 depends_on: []
 ---
 
-# Der Bezugsweg-Check fällt bei einem API-Ausfall still auf SSH zurück und blockiert dann den Merge — der Klonweg ist abzusichern
+# ZURÜCKGEZOGEN — Duplikat von 000-000-0107: Der Bezugsweg-Check fällt bei einem API-Ausfall still auf SSH zurück und blockiert dann den Merge
+
+## Zurückgezogen — nicht umgesetzt
+
+**Dieser Task ist ein Duplikat von [`000-000-0107`](000-000-0107-bezugsweg-host-key.md) und wurde
+am 2026-12-17 ohne Umsetzung geschlossen.** `status: done` heisst hier **nicht** „erledigt",
+sondern „aus dem Backlog genommen" — das Framework kennt keinen eigenen Status dafür, deshalb
+steht es im Titel.
+
+`000-000-0107` beschreibt denselben Befund seit dem **2026-09-29** — `Host key verification
+failed` beim Klon von `git@github.com:…-dist.git`, vorübergehend, Wiederholungslauf grün, und
+dieselbe offene Frage *„warum überhaupt SSH, wenn `PAKET_REPO_URL` HTTPS ist?"*. Es war sogar
+weiter: drei belegte Fälligkeiten statt einer, die Fehlstelle auf den Composer-VCS-Spiegel
+eingegrenzt, und Acceptance Criteria, die `StrictHostKeyChecking=no` ausdrücklich ausschliessen
+und eine Fingerprint-Verifikation verlangen.
+
+**Übernommen nach `000-000-0107` wurde, was dieser Task tatsächlich beitrug** (dort als
+*Nachtrag 2026-12-17*):
+
+1. Die **vierte Fälligkeit** vom 2026-12-17 — die erste auf einem Merge-Kandidaten, wo ein roter
+   Check nicht nur rot macht, sondern aus der Queue wirft.
+2. Die **Ratenlimit-Vermutung** zur offenen Frage „warum SSH": unangemeldete GitHub-API-Abfragen,
+   60 pro Stunde je geteilter Runner-IP.
+
+**Warum er trotzdem stehen bleibt:** Ein Work Item wird nach der Framework-Regel nie verschoben
+oder umnummeriert, weil seine Id in Branch-Namen und `Ref:`-Zeilen steht. Der Eintrag bleibt
+deshalb als Verweis erhalten. Gearbeitet wird unter `000-000-0107`.
+
+**Der Grund für das Duplikat gehört dazu:** Beim Anlegen wurde der Backlog nicht nach dem Befund
+durchsucht — die Regel aus `.an_framework/AGENT-GUIDE.md`, *Context discipline*, verlangt genau
+diese eine bounded Suche über `an_project/work`, und sie wäre hier fündig geworden.
+
+Der ursprüngliche Context bleibt unverändert darunter stehen.
 
 ## Context
 
