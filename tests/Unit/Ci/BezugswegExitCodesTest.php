@@ -126,15 +126,18 @@ class BezugswegExitCodesTest extends TestCase
     {
         $workflow = (string) file_get_contents(dirname(__DIR__, 3) . '/.github/workflows/pipeline.yml');
 
-        $this->assertStringNotContainsString(
-            'continue-on-error',
-            $this->withoutComments($this->bezugswegJob()),
-            'continue-on-error on THIS job would hide every failure, the real ones included — '
-            .'the finding from 000-000-0112: a gate whose red result reaches nobody is a '
-            .'logbook. Scoped to the job on purpose: the test job uses it deliberately so the '
-            .'deprecation gate still runs after a red suite (006-005-0003), and that use must '
-            .'stay possible.'
-        );
+        foreach (array('bezugsweg', 'bezugsweg-melden') as $name) {
+            $this->assertStringNotContainsString(
+                'continue-on-error',
+                $this->withoutComments($this->job($name)),
+                'continue-on-error on the ' . $name . ' job would hide a failure that has to be '
+                .'seen — on the gate a real defect, on the reporter the fact that reporting '
+                .'itself broke. The finding from 000-000-0112: a gate whose red result reaches '
+                .'nobody is a logbook. Scoped to these two jobs on purpose: the test job uses it '
+                .'deliberately so the deprecation gate still runs after a red suite '
+                .'(006-005-0003), and that use must stay possible.'
+            );
+        }
 
         $this->assertStringContainsString(
             'if [ "$CODE" -eq ' . self::SCRIPT_RELEASE_UNRESOLVABLE . ' ]; then',
@@ -143,11 +146,56 @@ class BezugswegExitCodesTest extends TestCase
         );
 
         $this->assertStringContainsString(
-            "if: steps.bezugsweg.outputs.code == '0' || steps.bezugsweg.outputs.code == '75'",
+            "(needs.bezugsweg.outputs.code == '0' || needs.bezugsweg.outputs.code == '75')",
             $workflow,
             'The report runs only when the probe actually made a statement. On any other code '
             .'nobody knows whether the package resolves — and an open incident must not be '
             .'called off on no evidence.'
+        );
+
+        $this->assertStringContainsString(
+            'code: ${{ steps.bezugsweg.outputs.code }}',
+            $this->job('bezugsweg'),
+            'And it can only read the code because the gate publishes it as a job output.'
+        );
+    }
+
+    /**
+     * The reporter must live outside the gate's container — measured, not assumed.
+     *
+     * In run 50088714733 the reporting step sat inside the gate job and died because gh was not
+     * on PATH: its `container: php:8.3-cli` has no gh, while the bare ubuntu-latest runner does.
+     * Installing gh into the container is the obvious fix and the wrong one — the gate has to
+     * prove the package can be fetched WITHOUT credentials (000-000-0087), so no token belongs
+     * in its environment, not even on a single step.
+     */
+    public function testReportingRunsWhereGhExists(): void
+    {
+        $gate = $this->job('bezugsweg');
+
+        $this->assertStringNotContainsString(
+            'zeitplan-melden.sh',
+            $this->withoutComments($gate),
+            'The gate job must not report. It runs in a PHP container without gh, and giving it '
+            .'a token would cost the very statement the gate exists to make.'
+        );
+        $this->assertStringNotContainsString(
+            'GH_TOKEN',
+            $this->withoutComments($gate),
+            'For the same reason no token may enter the gate job, on any step.'
+        );
+
+        $reporter = $this->withoutComments($this->job('bezugsweg-melden'));
+
+        $this->assertStringNotContainsString(
+            'container:',
+            $reporter,
+            'And the reporter must stay on the bare runner, which is where gh exists.'
+        );
+        $this->assertStringContainsString(
+            'zeitplan-melden.sh',
+            $reporter,
+            'It reuses the reporting path from 000-000-0112 rather than copying its state machine.'
         );
     }
 
@@ -163,13 +211,13 @@ class BezugswegExitCodesTest extends TestCase
         );
     }
 
-    /** The `bezugsweg` job only — from its key to the next job key at the same indent. */
-    private function bezugswegJob(): string
+    /** One job only — from its key to the next job key at the same indent. */
+    private function job(string $name): string
     {
         $workflow = (string) file_get_contents(dirname(__DIR__, 3) . '/.github/workflows/pipeline.yml');
-        $start    = strpos($workflow, "\n  bezugsweg:");
+        $start    = strpos($workflow, "\n  " . $name . ':');
 
-        self::assertIsInt($start, 'The bezugsweg job is gone — this whole test is about it.');
+        self::assertIsInt($start, 'The ' . $name . ' job is gone — this test is about it.');
 
         $rest = substr($workflow, $start + 1);
         $end  = preg_match('/\n  [a-z][a-z0-9-]*:\n/', $rest, $m, PREG_OFFSET_CAPTURE)

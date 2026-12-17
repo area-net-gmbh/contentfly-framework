@@ -158,7 +158,17 @@ und erst wenn das nicht greift, gibt es den Notausgang.
 Bezug voran (`tools/ci/bezugsweg-pruefen.sh`, Schritt 0): ein winziges Projekt, das nur das
 veröffentlichte Repository und die dokumentierte Constraint nennt und **keine Datei aus dem
 Checkout anfasst**. Ist das Paket daraus nicht auflösbar, endet das Skript mit **75**, und der Job
-wertet genau diesen einen Code als bestanden — meldet ihn aber als Vorfall.
+wertet genau diesen einen Code als bestanden.
+
+**Gemeldet wird in einem eigenen Job** (`bezugsweg-melden`), und das ist kein Stilentscheid: Der
+Gate-Job läuft im Container `php:8.3-cli`, der kein `gh` mitbringt — nachgemessen im Lauf
+`50088714733`, wo der Meldeschritt zunächst *im* Gate-Job sass und genau daran scheiterte. `gh`
+nachzuinstallieren wäre der naheliegende und der falsche Weg: Das Gate soll nachweislich **ohne
+Zugang** beziehen (`000-000-0087`), also gehört kein Token in seine Umgebung, auch nicht an einem
+einzelnen Schritt. Der meldende Job läuft deshalb auf dem nackten Runner, liest den Code als
+Job-Output und ist **nicht** erforderlich — er kann das Gate nicht blockieren. Auf
+`pull_request` läuft er gar nicht: Dort steht das Ergebnis schon als Annotation am Lauf, und der
+Vorfall gehört an den Stand, der die Wirklichkeit abbildet, nicht an einen Vorschlag.
 
 **Was die Unterscheidung trägt, ist eine benannte Konstante und keine Heuristik.** Composer
 veröffentlicht seine Austrittscodes in `Composer\Installer`:

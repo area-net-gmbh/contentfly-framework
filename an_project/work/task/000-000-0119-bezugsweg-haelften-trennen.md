@@ -162,6 +162,31 @@ Check-Context und ein Dateiname), deren Übersetzung den Test schlicht falsch ma
 `CiStepsTest` trägt dieselbe Ausnahme seit `011-002-0004`. Eine Ausnahme, die nicht mehr greift,
 macht den Lauf rot.
 
+**Der erste CI-Lauf hat einen echten Fehler in dieser Änderung gefunden — und zugleich die
+Verdrahtung belegt.** Lauf `50088714733`: `check: Bezugsweg von aussen` rot, aber **nicht** am
+Gate — das Log zeigt `ERGEBNIS: gruen`, also Schritt 0 und der ganze Check durchgelaufen.
+Gescheitert ist der Meldeschritt mit `gh ist nicht im PATH`: Der Job läuft im Container
+`php:8.3-cli`, und `gh` gibt es nur auf dem nackten `ubuntu-latest`. Der Wächter in
+`zeitplan-melden.sh` hat das korrekt erkannt und abgebrochen.
+
+**Behoben, indem das Melden in einen eigenen Job wandert** (`bezugsweg-melden`), nicht indem `gh`
+im Container nachinstalliert wird. Der zweite Weg wäre der naheliegende und der falsche: Das Gate
+soll nachweislich **ohne Zugang** beziehen (`000-000-0087`), also darf kein Token in seine Umgebung
+— auch nicht an einem einzelnen Schritt. Der neue Job liest den Austrittscode als Job-Output, ist
+**nicht erforderlich** (kann das Gate also nicht blockieren) und läuft auf `pull_request` gar
+nicht, weil das Ergebnis dort schon als Annotation steht und ein Fork-PR ohnehin kein
+`issues: write` hätte. Der Gate-Job trägt jetzt nur noch `contents: read`.
+
+**Der Test fängt genau diese Regression künftig ab**, mutiert geprüft: Meldeschritt samt Token
+zurück in den Container-Job → rot; zurückgesetzt → `OK (7 tests, 30 assertions)`. Dass der
+Job-Ausschnitt wirklich den ganzen Job umfasst, ist nachgezählt (133 bzw. 53 Zeilen), denn ein zu
+kurzer Schnitt würde den Test nur scheinbar tragen.
+
+**Zwei eigene Messfehler, beide benannt statt geglättet:** die MySQL-Datenbank im ersten Harness
+(`contentfly` statt `bezugsweg_probe`), und eine Mutation, die ins Leere griff, weil mein
+Ersetzungsziel so nicht in der Datei stand — der Lauf meldete „Mutation gesetzt" und hatte nichts
+geändert. Seither prüft jede Mutation ihren eigenen Treffer mit einer Zusicherung.
+
 **Kein neuer ADR.** Die Entscheidung aus ADR 0002 wird nicht abgelöst — der Check bleibt
 Pflicht-Check, die Pflichtliste bleibt bei acht. Beantwortet ist der Punkt, den 0002 selbst
 ausdrücklich an „einen eigenen Task" verwiesen hat; das gehört in dieselbe Akte, nicht in eine

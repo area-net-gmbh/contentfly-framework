@@ -509,8 +509,9 @@ diesen Pfaden kann ihn rot machen, und **kein anderer Check sieht das**: Die Sui
 
 **Seit `000-000-0119` trennt der Job die beiden Hälften selbst.** Eine Auflösungsprobe läuft dem
 Bezug voran und fasst keine Datei aus dem Checkout an; ist das veröffentlichte Paket daraus nicht
-auflösbar, endet das Skript mit **75** und der Job wertet diesen einen Code als bestanden — meldet
-ihn aber als Vorfall. Blockierend bleibt alles andere, der Netzfall eingeschlossen: Dieses Gate
+auflösbar, endet das Skript mit **75** und der Job wertet diesen einen Code als bestanden; gemeldet
+wird im eigenen, nicht erforderlichen Job `bezugsweg-melden`, weil der Gate-Job im PHP-Container
+kein `gh` hat und vor allem **kein Token** haben soll (`000-000-0087`). Blockierend bleibt alles andere, der Netzfall eingeschlossen: Dieses Gate
 fällt im Zweifel zu, nicht auf. Die Unterscheidung hängt an Composers
 `ERROR_DEPENDENCY_RESOLUTION_FAILED` (2) gegen `ERROR_GENERIC_FAILURE` (1), also an benannten
 Konstanten und nicht an Meldungstexten; `tests/Unit/Ci/BezugswegExitCodesTest.php` nagelt die

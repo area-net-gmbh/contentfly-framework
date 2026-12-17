@@ -283,13 +283,16 @@ jobs:
     # Repository-Vorgaben fuer diesen Job auf, statt sie zu ergaenzen. contents: read muss
     # deshalb mit dabei stehen, sonst kann actions/checkout nicht mehr klonen.
     #
-    # issues: write braucht der Meldeschritt unten. Das Token steht NUR an jenem Schritt und
-    # nicht am Job: Composer liest COMPOSER_AUTH und GITHUB_TOKEN aus der Umgebung, und der
-    # Bezug soll nachweislich ohne Zugang funktionieren (000-000-0087). Wer das Token
-    # hochzieht, nimmt dem Gate genau diese Aussage.
+    # KEIN Token darueber hinaus, und das ist die Aussage dieses Gates: Composer liest
+    # COMPOSER_AUTH und GITHUB_TOKEN aus der Umgebung, und der Bezug muss nachweislich ohne
+    # Zugang funktionieren (000-000-0087). Das Melden braucht ein Token — es passiert deshalb
+    # im eigenen Job bezugsweg-melden, nicht hier.
     permissions:
       contents: read
-      issues: write
+    # Der Austrittscode ist das Ergebnis dieses Jobs, nicht nur gruen/rot: Der meldende Job
+    # liest ihn und entscheidet daran, ob er etwas zu sagen hat.
+    outputs:
+      code: ${{ steps.bezugsweg.outputs.code }}
     # DAS GATE AUS 011-002-0004. Es baut ein Projekt in einem frischen Verzeichnis AUSSERHALB
     # des Checkouts, bezieht Contentfly über das Paket-Repository und ruft die API auf.
     #
@@ -355,19 +358,42 @@ jobs:
           fi
           exit "$CODE"
 
-      # DER LAUTE AUSGANG. Nicht blockieren heisst hier nicht schweigen: Der Meldeweg aus
-      # 000-000-0112 macht daraus einen Vorfall MIT ZUSTAND — offen heisst „noch kaputt",
-      # und der naechste aufloesbare Lauf schliesst ihn von selbst. Eine Zeile im Lauf-Log
-      # waere ein Logbuch und kein Gate.
-      #
-      # Laeuft nur bei 0 oder 75, also nur wenn die Probe eine Aussage getroffen HAT. Bei
-      # jedem anderen Code weiss niemand etwas ueber die Aufloesbarkeit, und dann darf auch
-      # kein offener Vorfall entwarnt werden.
+
+  # DER LAUTE AUSGANG (000-000-0119) — eigener Job, und das ist kein Stilentscheid.
+  #
+  # Gemessen im Lauf 50088714733: Der Meldeschritt lag zuerst IM Gate-Job und scheiterte mit
+  # „gh ist nicht im PATH". Dessen container: php:8.3-cli bringt gh nicht mit; auf dem nackten
+  # ubuntu-latest ist es vorhanden. gh im Container nachzuinstallieren waere der naheliegende
+  # Weg und der falsche: Das Gate soll nachweislich OHNE Zugang beziehen (000-000-0087), also
+  # gehoert das Token nicht in seine Umgebung — auch nicht an einem einzelnen Schritt.
+  #
+  # Nicht blockieren heisst nicht schweigen: Der Meldeweg aus 000-000-0112 macht daraus einen
+  # Vorfall MIT ZUSTAND — offen heisst „noch kaputt", und der naechste aufloesbare Lauf
+  # schliesst ihn von selbst. Eine Zeile im Lauf-Log waere ein Logbuch und kein Gate.
+  bezugsweg-melden:
+    name: "Bezugsweg: unaufloesbares Release melden"
+    needs: bezugsweg
+    # Laeuft nur bei 0 oder 75, also nur wenn die Probe eine Aussage getroffen HAT. Bei jedem
+    # anderen Code weiss niemand etwas ueber die Aufloesbarkeit, und dann darf auch kein
+    # offener Vorfall entwarnt werden. always(), weil der Gate-Job bei einem Skeleton-Bruch
+    # rot ist — der Code steht trotzdem, und entwarnt wird dort ohnehin nicht.
+    #
+    # Nicht auf pull_request: Dort steht das Ergebnis schon als Annotation am Lauf, und der
+    # Vorfall gehoert an den Stand, der die Wirklichkeit abbildet, nicht an einen Vorschlag.
+    # Zweitens haette ein Fork-PR kein issues: write und wuerde hier scheitern.
+    if: >-
+      always() && github.event_name != 'pull_request'
+      && (needs.bezugsweg.outputs.code == '0' || needs.bezugsweg.outputs.code == '75')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
       - name: "Unaufloesbares Release melden — oder entwarnen"
-        if: steps.bezugsweg.outputs.code == '0' || steps.bezugsweg.outputs.code == '75'
         env:
           GH_TOKEN: ${{ github.token }}
-          ERGEBNIS: ${{ steps.bezugsweg.outputs.code == '75' && 'rot' || 'gruen' }}
+          ERGEBNIS: ${{ needs.bezugsweg.outputs.code == '75' && 'rot' || 'gruen' }}
           MARKIERUNG: bezugsweg-unaufloesbar
           SACHE: "Bezugsweg-Check"
           LABEL_TEXT: "Das veroeffentlichte Paket ist nicht aufloesbar (000-000-0119)"
