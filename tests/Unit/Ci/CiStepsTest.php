@@ -89,6 +89,15 @@ class CiStepsTest extends TestCase
                 .'is the normal case there and the termination condition; once the deadline has '
                 .'passed the loop reports it together with the server log.',
             ),
+            array(
+                '>"$PROBE/log" 2>&1 ) || PROBE_CODE=$?',
+                'The resolvability probe from 000-000-0119. Here the exit code IS the measurement '
+                .'and must survive: `schritt` aborts on any failure, which would make the case '
+                .'this probe exists to detect indistinguishable from every other one. The output '
+                .'is not lost — both failure branches print the captured log with '
+                .'`sed -n \'1,20p\'`, so nothing dies silently. The deliberate part is only that '
+                .'a non-zero exit does not end the script here.',
+            ),
         ),
         'paket-veroeffentlichen.sh' => array(
             array(

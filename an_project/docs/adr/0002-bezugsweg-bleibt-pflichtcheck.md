@@ -1,6 +1,7 @@
 # ADR 0002: `check: Bezugsweg von aussen` bleibt Pflicht-Check eines Pull Requests
 
-- **Status:** accepted
+- **Status:** accepted · fortgeschrieben am 2026-12-17 (`000-000-0119`): der zuletzt offene
+  Punkt ist entschieden, die Entscheidung selbst steht unverändert
 - **Datum:** 2026-12-17
 
 ## Kontext
@@ -76,14 +77,21 @@ die Pflichtliste also nicht — man gewinnt die Skeleton-Hälfte, und nur die.
   veröffentlichte Paket nicht.
 - **Positiv:** Die Pflichtliste bleibt bei acht Contexts, `bypass_actors` bleibt leer. Der Schutz
   ist nicht dauerhaft gelockert, um einen seltenen Fall zu bedienen.
-- **Negativ / in Kauf genommen:** Die Blockade kann wiederkommen, und dann steht das Repository
-  still, bis jemand den Notausgang geht. Der Notausgang ist ein Eingriff in eine Schutzregel und
-  verlangt eine ausdrückliche Freigabe — er ist kein Automatismus.
-- **Negativ / in Kauf genommen:** Seit der Merge Queue (ADR 0001) ist die Lage enger. Die Queue
-  fährt die acht Checks auf dem Merge-Kandidaten noch einmal, `Bezugsweg` eingeschlossen; ein
-  grünes Häkchen von vor dem Bruch trägt nicht mehr über den Merge. Der Notausgang ist damit nicht
-  mehr der bequemste, sondern der einzige Weg.
-- **Offen, bewusst nicht hier entschieden:** Ob die Blockade sich **technisch** auflösen lässt,
-  indem der Job seine beiden Hälften trennt — ein roter Skeleton-Befund blockierend, ein
-  unauflösbares veröffentlichtes Paket als eigener, lauter, aber nicht blockierender Ausgang. Das
-  wäre eine Änderung am Gate und gehört in einen eigenen Task, nicht in diese Entscheidung.
+- **Der Notausgang ist seit `000-000-0119` der Ausnahmefall, nicht der Regelweg.** Der Job trennt
+  seine beiden Hälften jetzt selbst: Eine Auflösungsprobe läuft dem eigentlichen Bezug voran und
+  verlässt das Skript bei Composers `ERROR_DEPENDENCY_RESOLUTION_FAILED` mit einem eigenen Code,
+  den der Job als bestanden wertet und zugleich als Vorfall meldet. Genau der Fall vom 2026-12-09
+  blockiert damit keinen Pull Request mehr. Die Pflichtliste ist unverändert, denn blockierend
+  bleibt alles andere: ein kaputtes Skeleton, ein Netzfehler, ein unerwarteter Abbruch. Dieses
+  Gate fällt im Zweifel zu, nicht auf.
+- **Negativ / in Kauf genommen:** Es bleibt ein Fall, in dem das Repository stillsteht — wenn die
+  Probe gar nicht dazu kommt, eine Aussage zu treffen, oder das Skeleton tatsächlich bricht. Dann
+  gilt der Notausgang weiter, mit protokolliertem Anfang und Ende.
+- **Negativ / in Kauf genommen:** Seit der Merge Queue (ADR 0001) fährt die Queue die acht Checks
+  auf dem Merge-Kandidaten noch einmal, `Bezugsweg` eingeschlossen; ein grünes Häkchen von vor dem
+  Bruch trägt nicht mehr über den Merge. Für die Skeleton-Hälfte ist das so gewollt.
+- **Negativ / in Kauf genommen:** Der nicht blockierende Ausgang macht einen echten Produktmangel
+  leiser. Ein unbrauchbares veröffentlichtes Paket erzeugt jetzt ein Issue statt eines
+  Merge-Stopps, und ein Issue lässt sich übersehen. Dagegen steht, dass es einen **Zustand** hat
+  (offen = noch kaputt) und sich erst beim nächsten auflösbaren Lauf von selbst schliesst — mehr
+  Druck als eine Logzeile, weniger als ein Stillstand. Das ist die bewusst gewählte Mitte.

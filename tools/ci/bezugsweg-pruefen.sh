@@ -66,6 +66,94 @@ trap aufraeumen EXIT
 
 echo "→ Projekt in $PROJEKT (ausserhalb von $WURZEL)"
 
+# ── 0. Ist das veröffentlichte Paket überhaupt auflösbar? (000-000-0119) ───────────────
+#
+# WARUM DIESER SCHRITT VOR ALLEN ANDEREN STEHT. Dieses Gate prüft zwei Dinge in einem
+# Ergebnis, und sie haben verschiedene Besitzer:
+#
+#   a) Passt das SKELETON zum Paket?            → Eigenschaft DIESER Änderung    → blockiert
+#   b) Ist das veröffentlichte PAKET auflösbar?  → Aussage über das letzte Release → blockiert NICHT
+#
+# Fallen beide in einen roten Haken, blockiert ein unbrauchbares Release jeden Pull Request —
+# auch den, der es repariert. Am 2026-12-09 war dieses Repository deshalb für keinen Pull
+# Request merge-fähig (Läufe 48252819853 und 48261209834, ADR 0002).
+#
+# WAS DIE UNTERSCHEIDUNG TRÄGT — und es ist keine Heuristik auf Meldungstexten: Composer
+# führt seine Austrittscodes als benannte Konstanten in Composer\Installer.
+#
+#   ERROR_NONE                        = 0   auflösbar
+#   ERROR_GENERIC_FAILURE             = 1   alles andere, Netz und Infrastruktur eingeschlossen
+#   ERROR_DEPENDENCY_RESOLUTION_FAILED = 2  die Abhängigkeiten gehen nicht auf
+#   ERROR_NO_LOCK_FILE_FOR_PARTIAL_UPDATE = 3
+#   ERROR_LOCK_FILE_INVALID           = 4
+#
+# Gemessen gegen das echte Paket-Repository, jeweils mit dieser Probe:
+#
+#   ^2.0   EXIT 0   "Lock file operations"              auflösbar
+#   ^9.0   EXIT 2   "could not be resolved"             Release kaputt — Fall b
+#   ^99.0  EXIT 2   "could not be resolved"             Release kaputt — Fall b
+#   ^2.0 mit unerreichbarem github.com
+#          EXIT 1   "Failed to connect to github.com"   Infrastruktur — NICHT Fall b
+#
+# Der Netzfall landet also auf 1 und bleibt damit blockierend. Nur die 2 ist der Freifahrtschein,
+# und sie ist der eng gefasste. ALLES ANDERE BLEIBT BLOCKIEREND, auch ein unbekannter Code:
+# Dieses Gate fällt im Zweifel zu, nicht auf.
+#
+# DIE PROBE BENUTZT KEINE EINZIGE SKELETON-DATEI. Ihre Eingaben sind PAKET_REPO_URL und
+# CONSTRAINT, sonst nichts — damit ist ihr Ergebnis per Konstruktion unabhängig von dem, was
+# ein Pull Request am Baum ändert. Beide Vorgaben sind in tests/Unit/Ci/BezugswegExitCodesTest
+# festgenagelt: Wer sie verstellt, um sich einen grünen Haken zu holen, macht die Testsuite rot —
+# und die ist ebenfalls ein Pflicht-Check.
+#
+# KEIN continue-on-error. Der Job wertet den Code 75 aus und MELDET ihn über den Weg aus
+# 000-000-0112, mit Zustand: offen heisst „noch kaputt", und der nächste auflösbare Lauf
+# schliesst den Vorfall selbst. Ein Gate, dessen rotes Ergebnis niemanden erreicht, wäre ein
+# Logbuch und kein Gate.
+
+PROBE=$(mktemp -d)
+cat > "$PROBE/composer.json" <<JSON
+{
+    "name": "probe/aufloesbar",
+    "repositories": [
+        { "type": "vcs", "url": "$PAKET_REPO_URL", "no-api": true }
+    ],
+    "require": {
+        "areanet/contentfly": "$CONSTRAINT"
+    },
+    "config": {
+        "github-protocols": ["https"]
+    }
+}
+JSON
+
+# Absichtlich NICHT über `schritt`: Hier ist der Austrittscode das Messergebnis, und `schritt`
+# bricht bei jedem Fehlschlag ab. `|| PROBE_CODE=$?` fängt ihn, ohne `set -e` auszuhebeln.
+PROBE_CODE=0
+( cd "$PROBE" && composer update --dry-run --no-interaction --no-progress     >"$PROBE/log" 2>&1 ) || PROBE_CODE=$?
+
+if [ "$PROBE_CODE" -eq 2 ]; then
+    echo "→ Das veröffentlichte Paket ist nicht auflösbar — das kann kein Pull Request ändern."
+    echo "    Constraint  $CONSTRAINT"
+    echo "    Quelle      $PAKET_REPO_URL"
+    echo "    Composer     ERROR_DEPENDENCY_RESOLUTION_FAILED (2)"
+    sed -n '1,20p' "$PROBE/log" | sed 's/^/    | /'
+    rm -rf "$PROBE"
+    # 75 = EX_TEMPFAIL aus sysexits.h: „temporärer Fehlschlag, nicht die Schuld des Aufrufers".
+    # Ein Code ausserhalb von Composers 0-4, damit er sich mit keinem von ihnen verwechseln kann.
+    exit 75
+fi
+
+if [ "$PROBE_CODE" -ne 0 ]; then
+    echo "✗ Die Auflösungsprobe ist mit Code $PROBE_CODE gescheitert — das ist NICHT der Fall"
+    echo "  \"Release kaputt\" (der wäre 2), also bleibt es blockierend."
+    sed -n '1,20p' "$PROBE/log" | sed 's/^/  | /'
+    rm -rf "$PROBE"
+    exit "$PROBE_CODE"
+fi
+
+echo "  ✓ $CONSTRAINT ist aus dem veröffentlichten Repository auflösbar"
+rm -rf "$PROBE"
+
 # ── 1. Die Dateien, mit denen ein Projekt startet ──────────────────────────────────────
 #
 # Die Wurzel dieses Repos ist zugleich das Skeleton (007-001-0004) — abzüglich dessen, was
